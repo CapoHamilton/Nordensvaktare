@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Nordens Väktare — Raid Comp & Split Planner</title>
+  <title>Nordens Väktare — Guild &amp; Raid Planner</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="guild-views.css" />
 </head>
 <body>
   <header class="topbar">
@@ -16,38 +17,87 @@
       </div>
     </div>
 
-    <div class="toolbar">
-      <label class="control-group">
-        <span>Raidformat</span>
-        <select id="formatSelect">
-          <option value="10">10-manna (2 grupper)</option>
-          <option value="20" selected>20-manna (4 grupper — ZG / AQ20)</option>
-          <option value="40">40-manna (8 grupper — MC / BWL / AQ40 / Naxx)</option>
-          <option value="2x10">Split: 2 × 10-manna (Raid A + B)</option>
-          <option value="2x20">Split: 2 × 20-manna (Raid A + B)</option>
-          <option value="2x40">Split: 2 × 40-manna (Raid A + B)</option>
-        </select>
-      </label>
+    <nav class="main-tabs" id="mainTabs" aria-label="Huvudnavigering">
+      <button class="tab-btn active" data-tab="roster">🛡️ Spelare</button>
+      <button class="tab-btn" data-tab="planner">⚔️ Raid Planner <span class="tab-badge hidden" id="plannerTabBadge">0</span></button>
+      <button class="tab-btn" data-tab="stats">📊 Statistik</button>
+      <button class="tab-btn" data-tab="crafting">🔨 Crafting</button>
+    </nav>
 
-      <button class="btn btn-primary" id="btnOptimize" title="Fördelar alla markerade spelare optimalt mellan raids och grupper (Windfury, Blessings, Tanks, Healers, Loot-spridning)">
-        ⚡ Auto-optimera
-      </button>
-      <button class="btn btn-secondary" id="btnClearBoard" title="Flytta tillbaka alla spelare från raid-grupperna till bänken">
-        Rensa platser
-      </button>
-      <button class="btn btn-secondary" id="btnDiscord" title="Kopiera formaterad raidcomp för Discord">
-        📋 Discord-export
-      </button>
-      <button class="btn btn-secondary" id="btnShare" title="Kopiera delbar länk med hela uppställningen">
-        🔗 Dela länk
-      </button>
+    <div class="toolbar">
+      <div class="planner-only-tools hidden" id="plannerTools">
+        <label class="control-group">
+          <span>Raidformat</span>
+          <select id="formatSelect">
+            <option value="10">10-manna (2 grupper)</option>
+            <option value="20" selected>20-manna (4 grupper — ZG / AQ20)</option>
+            <option value="40">40-manna (8 grupper — MC / BWL / AQ40 / Naxx)</option>
+            <option value="2x10">Split: 2 × 10-manna (Raid A + B)</option>
+            <option value="2x20">Split: 2 × 20-manna (Raid A + B)</option>
+            <option value="2x40">Split: 2 × 40-manna (Raid A + B)</option>
+          </select>
+        </label>
+
+        <button class="btn btn-primary" id="btnOptimize" title="Fördelar alla markerade spelare optimalt mellan raids och grupper (Windfury, Blessings, Tanks, Healers, Loot-spridning)">
+          ⚡ Auto-optimera
+        </button>
+        <button class="btn btn-secondary" id="btnClearBoard" title="Flytta tillbaka alla spelare från raid-grupperna till bänken">
+          Rensa platser
+        </button>
+        <button class="btn btn-secondary" id="btnDiscord" title="Kopiera formaterad raidcomp för Discord">
+          📋 Discord-export
+        </button>
+        <button class="btn btn-secondary" id="btnShare" title="Kopiera delbar länk med hela uppställningen">
+          🔗 Dela länk
+        </button>
+      </div>
       <button class="btn btn-ghost" id="btnRefresh" title="Hämta senaste rostern från nordensvaktare.json">
         ↻ Uppdatera
       </button>
     </div>
   </header>
 
-  <main class="workspace">
+  <!-- FLIK 1: VISUELL SPELARVY (ROSTER) -->
+  <section class="tab-view guild-page" id="tab-roster">
+    <div class="guild-controls">
+      <div class="guild-controls-row">
+        <input type="text" id="gvSearch" class="gv-search" placeholder="Sök spelare, efternamn, klass, spec, ras, yrke…" />
+        <label class="chip-toggle">
+          <input type="checkbox" id="gvOnly60" />
+          <span>Bara Lv 60</span>
+        </label>
+        <label class="chip-toggle">
+          <input type="checkbox" id="gvActive7d" />
+          <span>Aktiva (7d)</span>
+        </label>
+        <select id="gvRankFilter" class="gv-select" title="Filtrera på guildrank">
+          <option value="all">Alla ranker</option>
+          <option value="0">Guild Master</option>
+          <option value="1">Officer</option>
+          <option value="2">Veteran</option>
+          <option value="3">Raider</option>
+          <option value="4">Medlem</option>
+        </select>
+        <select id="gvSort" class="gv-select" title="Sortera spelare">
+          <option value="level">Sortera: Level (högst)</option>
+          <option value="recent">Sortera: Senast aktiv</option>
+          <option value="name">Sortera: Namn (A–Ö)</option>
+          <option value="class">Sortera: Klass</option>
+          <option value="rank">Sortera: Rank</option>
+          <option value="hk">Sortera: Honorable Kills</option>
+          <option value="quests">Sortera: Flest Quests</option>
+        </select>
+      </div>
+      <div class="gv-chips-row">
+        <div class="class-chips" id="gvClassChips"></div>
+        <div class="gv-count-status" id="gvRosterStatus">Visar 0 spelare</div>
+      </div>
+    </div>
+    <div class="player-cards-grid" id="gvRosterGrid"></div>
+  </section>
+
+  <!-- FLIK 2: RAID PLANNER -->
+  <main class="workspace tab-view hidden" id="tab-planner">
     <!-- VÄNSTER: Roster & Signups -->
     <aside class="panel roster-panel">
       <div class="panel-header">
@@ -89,6 +139,64 @@
       <div class="raids-container" id="raidsContainer"></div>
     </section>
   </main>
+
+  <!-- FLIK 3: STATISTIK & TOPPLISTOR -->
+  <section class="tab-view guild-page hidden" id="tab-stats">
+    <div class="stats-kpi-grid" id="gvStatsKpis"></div>
+    <div class="stats-panels-grid">
+      <div class="gv-card">
+        <h3>🏁 Race to 60 — Level-fördelning</h3>
+        <div id="gvLevelLadder"></div>
+      </div>
+      <div class="gv-card">
+        <h3>🎭 Klassfördelning</h3>
+        <div class="class-stack-bar" id="gvClassStack"></div>
+        <div class="class-legend-grid" id="gvClassLegend"></div>
+      </div>
+      <div class="gv-card">
+        <h3>⚔️ Raid-form (Roller)</h3>
+        <div id="gvRoleSplit"></div>
+      </div>
+      <div class="gv-card">
+        <h3>🌍 Rasfördelning</h3>
+        <div id="gvRaceBars"></div>
+      </div>
+    </div>
+    <h2 class="section-heading">🏆 Guild-rekord &amp; Topplistor</h2>
+    <div class="leaderboards-grid" id="gvLeaderboards"></div>
+  </section>
+
+  <!-- FLIK 4: CRAFTING (VEM KAN CRAFTA DET?) -->
+  <section class="tab-view guild-page hidden" id="tab-crafting">
+    <div class="guild-controls">
+      <div class="guild-controls-row">
+        <input type="text" id="gvCraftSearch" class="gv-search" placeholder="Sök recept eller item… (t.ex. Crusader, Flask, Elixir, Mooncloth, Arcanite, Enchant)" />
+        <div class="gv-count-status" id="gvCraftStatus"></div>
+      </div>
+      <div class="prof-chips" id="gvProfChips"></div>
+    </div>
+    <div class="craft-results" id="gvCraftResults"></div>
+  </section>
+
+  <!-- MODAL: Karaktärs-Armory (3D-render, Gear, Stats, Talanger, Yrken) -->
+  <div class="modal-backdrop hidden" id="charModal">
+    <div class="modal char-modal">
+      <div class="modal-header">
+        <div class="char-modal-title-wrap">
+          <h3 id="cmTitle">Karaktär</h3>
+          <span class="muted" id="cmSubtitle"></span>
+        </div>
+        <div class="char-modal-head-actions">
+          <button class="btn btn-xs btn-primary" id="cmToggleSignup">+ Anmäl till Raid</button>
+          <button class="btn btn-xs btn-ghost" data-close="charModal">✕</button>
+        </div>
+      </div>
+      <div class="char-modal-body" id="cmBody"></div>
+    </div>
+  </div>
+
+  <!-- Svängande WoW Item-Tooltip -->
+  <div class="wow-tooltip hidden" id="wowTooltip"></div>
 
   <!-- MODAL: Lägg till PUG / Alt -->
   <div class="modal-backdrop hidden" id="pugModal">
@@ -169,5 +277,6 @@
 
   <script src="roster-data.js"></script>
   <script src="app.js"></script>
+  <script src="guild-views.js"></script>
 </body>
 </html>
