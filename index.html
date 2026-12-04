@@ -18,7 +18,8 @@
     </div>
 
     <nav class="main-tabs" id="mainTabs" aria-label="Huvudnavigering">
-      <button class="tab-btn active" data-tab="roster">🛡️ Spelare</button>
+      <button class="tab-btn active" data-tab="home">🏠 Hem</button>
+      <button class="tab-btn" data-tab="roster">🛡️ Spelare</button>
       <button class="tab-btn" data-tab="planner">⚔️ Raid Planner <span class="tab-badge hidden" id="plannerTabBadge">0</span></button>
       <button class="tab-btn" data-tab="stats">📊 Statistik</button>
       <button class="tab-btn" data-tab="crafting">🔨 Crafting</button>
@@ -57,8 +58,125 @@
     </div>
   </header>
 
+  <!-- FLIK 0: HEM / PRESENTATION, REGLER & DISCORD -->
+  <section class="tab-view guild-page" id="tab-home">
+    <div class="home-hero">
+      <div class="home-hero-content">
+        <div class="home-overline">HORDE • WOW FOREVER EU • SVENSK GUILD</div>
+        <h2 class="home-title">Välkommen till <span>Nordens Väktare</span></h2>
+        <p class="home-lead">
+          En svensk Horde-guild på WoW Forever där gemenskap, skratt och laganda går hand i hand med ambitionen att
+          <strong>köra allt spelet har att erbjuda</strong> — från 5-manna och WoW Forever-dungeons till 10-, 20- och 40-mannaraids.
+        </p>
+        <div class="home-cta-row">
+          <a class="btn btn-discord" id="homeDiscordLink" href="https://discord.gg/" target="_blank" rel="noopener noreferrer">
+            💬 Gå med i vår Discord
+          </a>
+          <button type="button" class="btn btn-primary" data-goto-tab="roster">🛡️ Se alla spelare</button>
+          <button type="button" class="btn btn-secondary" data-goto-tab="planner">⚔️ Raid Planner</button>
+        </div>
+      </div>
+      <div class="home-hero-stats" id="homeHeroStats"></div>
+    </div>
+
+    <div class="home-grid">
+      <!-- PRESENTATION -->
+      <article class="gv-card home-card">
+        <h3>🔥 Om Nordens Väktare</h3>
+        <p class="home-text">
+          Nordens Väktare samlar svenska spelare på Horde-sidan som vill uppleva hela Classic &amp; WoW Forever tillsammans
+          i en mogen, hjälpsam och inkluderande miljö. Oavsett om du fortfarande levlar mot 60, jagar pre-BiS i dungeons
+          eller är redo att kliva in i raids finns det en plats för dig här.
+        </p>
+        <div class="home-pillars">
+          <div class="pillar-item">
+            <strong>⚔️ Mål: Köra allt</strong>
+            <span>ZG, AQ20, MC, BWL, AQ40, Naxx &amp; alla WoW Forever custom dungeons.</span>
+          </div>
+          <div class="pillar-item">
+            <strong>🤝 Svensk gemenskap</strong>
+            <span>Hjälpsam guildchatt, guild-crafting och gemensamma dungeon-kvällar.</span>
+          </div>
+          <div class="pillar-item">
+            <strong>🎯 Struktur utan drama</strong>
+            <span>Tydlig raid-planering, schysst fördelning och fokus på att ha kul tillsammans.</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- LEDNING & OFFICERARE (LIVE FRÅN ROSTERN) -->
+      <article class="gv-card home-card">
+        <h3>👑 Guildledning &amp; Kontakt</h3>
+        <p class="home-text">
+          Har du frågor, vill ansöka till guilden eller prata raid-setup? Hugg tag i någon i ledningen in-game eller på Discord!
+        </p>
+        <div class="officers-grid" id="homeOfficersGrid"></div>
+      </article>
+
+      <!-- GUILD- & RAIDREGLER -->
+      <article class="gv-card home-card home-card-wide">
+        <h3>📜 Guild- &amp; Raidregler</h3>
+        <div class="rules-grid">
+          <div class="rule-item">
+            <span class="rule-num">01</span>
+            <div>
+              <strong>Respekt &amp; god ton</strong>
+              <p>Vi behandlar varandra (och spelare utanför guilden) med respekt. Inget drama, mobbning eller toxic beteende i guildchatt, raids eller Discord.</p>
+            </div>
+          </div>
+          <div class="rule-item">
+            <span class="rule-num">02</span>
+            <div>
+              <strong>Anmälan &amp; punktlighet</strong>
+              <p>Anmäl dig i god tid via Discord inför raids. Får du förhinder — meddela i tid så vi hinner justera uppställningen i Raid Plannern.</p>
+            </div>
+          </div>
+          <div class="rule-item">
+            <span class="rule-num">03</span>
+            <div>
+              <strong>Förberedelser inför raid</strong>
+              <p>Kom i tid med reparerad gear, rätt enchants/consumables för din roll och lyssna i Discord under genomgångar och pull.</p>
+            </div>
+          </div>
+          <div class="rule-item">
+            <span class="rule-num">04</span>
+            <div>
+              <strong>Rättvis loot &amp; lagets bästa</strong>
+              <p>Loot går till det som stärker raiden och sker utan gnäll. Vi gläds åt varandras uppgraderingar — alla får sin tur.</p>
+            </div>
+          </div>
+          <div class="rule-item">
+            <span class="rule-num">05</span>
+            <div>
+              <strong>Hjälp guilden växa</strong>
+              <p>Använd gärna vår Crafting-flik för att anlita guildens egna crafters, hjälp folk med quests/dungeons och bidra till en skön stämning!</p>
+            </div>
+          </div>
+          <div class="rule-item">
+            <span class="rule-num">06</span>
+            <div>
+              <strong>Discord är vår samlingsplats</strong>
+              <p>All raid-info, schema, anmälningar och röstchatt sker på Discord. Se till att gå med på servern så du inte missar något.</p>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <!-- DISCORD BANNER -->
+    <div class="discord-banner">
+      <div>
+        <h3>💬 Häng med oss på Discord!</h3>
+        <p class="muted">Raid-anmälningar, röstchatt, dungeon-grupper, crafting-förfrågningar och gött snack dygnet runt.</p>
+      </div>
+      <a class="btn btn-discord" id="homeDiscordLink2" href="https://discord.gg/" target="_blank" rel="noopener noreferrer">
+        Öppna Nordens Väktare Discord →
+      </a>
+    </div>
+  </section>
+
   <!-- FLIK 1: VISUELL SPELARVY (ROSTER) -->
-  <section class="tab-view guild-page" id="tab-roster">
+  <section class="tab-view guild-page hidden" id="tab-roster">
     <div class="guild-controls">
       <div class="guild-controls-row">
         <input type="text" id="gvSearch" class="gv-search" placeholder="Sök spelare, efternamn, klass, spec, ras, yrke…" />
