@@ -1,8 +1,8 @@
-name: Update Nordens Väktare Roster & Talents
+name: Sync Nordens Väktare Roster
 
 on:
   schedule:
-    # Körs automatiskt varje timme (minut 15)
+    # Synkar automatiskt varje timme (minut 15) — kräver inga API-nycklar
     - cron: "15 * * * *"
   workflow_dispatch:
 
@@ -10,41 +10,37 @@ permissions:
   contents: write
 
 jobs:
-  update-roster:
+  sync-roster:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
-      - name: Fetch Nordens Väktare from Blizzard WoW Forever API
-        env:
-          BLIZZARD_CLIENT_ID: ${{ secrets.BNET_CLIENT_ID || secrets.BLIZZARD_CLIENT_ID }}
-          BLIZZARD_CLIENT_SECRET: ${{ secrets.BNET_CLIENT_SECRET || secrets.BLIZZARD_CLIENT_SECRET }}
-          BLIZZARD_REGION: eu
-          BLIZZARD_NAMESPACE: forever
-          BLIZZARD_LOCALE: en_GB
-          GUILD_SLUG: nordens-väktare
-          GUILD_OUTPUT: nordensvaktare.json
+      - name: Download & validate latest nordensvaktare.json
         run: |
-          if [ -z "$BLIZZARD_CLIENT_ID" ] || [ -z "$BLIZZARD_CLIENT_SECRET" ]; then
-            echo "Saknar BNET_CLIENT_ID / BNET_CLIENT_SECRET i Repository Secrets!"
-            exit 1
-          fi
-          node scripts/fetch-guild.mjs
+          curl -fsSL --retry 3 --retry-delay 5 \
+            "https://bootcutter.github.io/Sticky-Fingers/nordensvaktare.json" \
+            -o nordensvaktare.tmp.json
 
-      - name: Commit & push updated roster
+          node -e '
+            const fs = require("fs");
+            const d = JSON.parse(fs.readFileSync("nordensvaktare.tmp.json", "utf8"));
+            if (!d || !Array.isArray(d.members) || d.members.length < 10) {
+              throw new Error("Ogiltig eller tom roster-JSON");
+            }
+            console.log(`Validerad: ${d.members.length} medlemmar (generatedAt: ${d.generatedAt})`);
+          '
+
+          mv nordensvaktare.tmp.json nordensvaktare.json
+
+      - name: Commit & push if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add nordensvaktare.json assets/crest/ 2>/dev/null || git add nordensvaktare.json
+          git add nordensvaktare.json
           if git diff --cached --quiet; then
-            echo "Inga ändringar i rostern."
+            echo "Rostern är redan uppdaterad."
           else
-            git commit -m "Auto-update Nordens Väktare roster & talents"
+            git commit -m "Auto-sync Nordens Väktare roster"
             git push
           fi
