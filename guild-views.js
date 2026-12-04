@@ -20,6 +20,24 @@
     "First Aid",
   ];
 
+  const SORT_OPTIONS = [
+    { key: "level", label: "Level", defaultDir: "desc" },
+    { key: "recent", label: "Senast aktiv", defaultDir: "desc" },
+    { key: "name", label: "Namn", defaultDir: "asc" },
+    { key: "class", label: "Klass", defaultDir: "asc" },
+    { key: "role", label: "Roll", defaultDir: "asc" },
+    { key: "rank", label: "Rank", defaultDir: "asc" },
+    { key: "signed", label: "Anmälda", defaultDir: "desc" },
+    { key: "hk", label: "HKs", defaultDir: "desc" },
+    { key: "quests", label: "Quests", defaultDir: "desc" },
+    { key: "hp", label: "HP", defaultDir: "desc" },
+    { key: "sp", label: "Spell Power", defaultDir: "desc" },
+    { key: "ap", label: "Attack Power", defaultDir: "desc" },
+    { key: "recipes", label: "Recept", defaultDir: "desc" },
+  ];
+
+  const ROLE_SORT_ORDER = { tank: 0, healer: 1, melee: 2, ranged: 3 };
+
   const gvState = {
     activeTab: "roster",
     guildData: null,
@@ -30,7 +48,9 @@
       only60: false,
       active7d: false,
       rank: "all",
+      role: "all",
       sort: "level",
+      sortDir: "desc",
       classes: new Set(),
     },
     craftFilter: {
@@ -176,6 +196,57 @@
   }
 
   // === FLIK 1: VISUELL SPELARVY ===
+  function recipeCountFor(m) {
+    return ((m.details && m.details.professions) || []).reduce(
+      (s, p) => s + ((p.known && p.known.length) || p.recipes || 0),
+      0
+    );
+  }
+
+  function memberRoleKey(m) {
+    const specName = m.details && m.details.spec && m.details.spec.name;
+    return app() ? app().inferRole(m.className, specName) : "melee";
+  }
+
+  function setSort(sortKey, toggleIfSame = false) {
+    const f = gvState.rosterFilter;
+    const meta = SORT_OPTIONS.find((o) => o.key === sortKey);
+    if (toggleIfSame && f.sort === sortKey) {
+      f.sortDir = f.sortDir === "desc" ? "asc" : "desc";
+    } else {
+      f.sort = sortKey;
+      f.sortDir = meta ? meta.defaultDir : "desc";
+    }
+    syncSortControls();
+    renderRosterGrid();
+  }
+
+  function syncSortControls() {
+    const f = gvState.rosterFilter;
+    const sel = document.getElementById("gvSort");
+    if (sel && sel.value !== f.sort) sel.value = f.sort;
+
+    const dirBtn = document.getElementById("gvSortDir");
+    if (dirBtn) {
+      dirBtn.textContent = f.sortDir === "desc" ? "↓ Fallande" : "↑ Stigande";
+    }
+
+    const pillsWrap = document.getElementById("gvSortPills");
+    if (pillsWrap) {
+      pillsWrap.innerHTML = `<span class="gv-sort-label">Sortera:</span>`;
+      for (const opt of SORT_OPTIONS) {
+        const active = f.sort === opt.key;
+        const arrow = active ? (f.sortDir === "desc" ? " ↓" : " ↑") : "";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sort-pill" + (active ? " active" : "");
+        btn.textContent = opt.label + arrow;
+        btn.addEventListener("click", () => setSort(opt.key, true));
+        pillsWrap.appendChild(btn);
+      }
+    }
+  }
+
   function renderRosterClassChips() {
     const wrap = document.getElementById("gvClassChips");
     if (!wrap || !app()) return;
@@ -214,6 +285,7 @@
       if (f.only60 && (Number(m.level) || 0) < 60) return false;
       if (f.active7d && !isActiveWithinDays(m.details && m.details.lastLogin, 7)) return false;
       if (f.rank !== "all" && String(m.rank) !== f.rank) return false;
+      if (f.role !== "all" && memberRoleKey(m) !== f.role) return false;
       if (f.classes.size > 0 && !f.classes.has(m.className)) return false;
       if (q) {
         const profStr = ((m.details && m.details.professions) || []).map((p) => p.name).join(" ");
@@ -223,20 +295,49 @@
       return true;
     });
 
+    const hasActiveFilter = Boolean(f.search.trim() || f.only60 || f.active7d || f.rank !== "all" || f.role !== "all" || f.classes.size > 0);
+    document.getElementById("gvResetFilters")?.classList.toggle("hidden", !hasActiveFilter);
+
+    const dir = f.sortDir === "asc" ? 1 : -1;
     list.sort((a, b) => {
       const da = a.details || {};
       const db = b.details || {};
-      if (f.sort === "name") return a.name.localeCompare(b.name, "sv");
-      if (f.sort === "class") return a.className.localeCompare(b.className) || (b.level - a.level);
-      if (f.sort === "rank") return (a.rank - b.rank) || (b.level - a.level);
-      if (f.sort === "recent") {
+      let cmp = 0;
+      if (f.sort === "name") {
+        cmp = a.name.localeCompare(b.name, "sv");
+      } else if (f.sort === "class") {
+        cmp = a.className.localeCompare(b.className, "sv");
+      } else if (f.sort === "race") {
+        cmp = (a.race || "").localeCompare(b.race || "", "sv");
+      } else if (f.sort === "role") {
+        cmp = (ROLE_SORT_ORDER[memberRoleKey(a)] ?? 9) - (ROLE_SORT_ORDER[memberRoleKey(b)] ?? 9);
+      } else if (f.sort === "rank") {
+        cmp = (a.rank ?? 9) - (b.rank ?? 9);
+      } else if (f.sort === "signed") {
+        const sa = app() && app().isSigned(a.name) ? 1 : 0;
+        const sb = app() && app().isSigned(b.name) ? 1 : 0;
+        cmp = sa - sb;
+      } else if (f.sort === "recent") {
         const ta = da.lastLogin ? new Date(da.lastLogin).getTime() : 0;
         const tb = db.lastLogin ? new Date(db.lastLogin).getTime() : 0;
-        return tb - ta;
+        cmp = ta - tb;
+      } else if (f.sort === "hk") {
+        cmp = (da.honorableKills || 0) - (db.honorableKills || 0);
+      } else if (f.sort === "quests") {
+        cmp = (da.questsCompleted || 0) - (db.questsCompleted || 0);
+      } else if (f.sort === "hp") {
+        cmp = ((da.stats && da.stats.health) || 0) - ((db.stats && db.stats.health) || 0);
+      } else if (f.sort === "sp") {
+        cmp = ((da.stats && da.stats.spellPower) || 0) - ((db.stats && db.stats.spellPower) || 0);
+      } else if (f.sort === "ap") {
+        cmp = ((da.stats && da.stats.attackPower) || 0) - ((db.stats && db.stats.attackPower) || 0);
+      } else if (f.sort === "recipes") {
+        cmp = recipeCountFor(a) - recipeCountFor(b);
+      } else {
+        cmp = (Number(a.level) || 0) - (Number(b.level) || 0);
       }
-      if (f.sort === "hk") return (db.honorableKills || 0) - (da.honorableKills || 0);
-      if (f.sort === "quests") return (db.questsCompleted || 0) - (da.questsCompleted || 0);
-      return (b.level - a.level) || a.name.localeCompare(b.name, "sv");
+      if (cmp !== 0) return cmp * dir;
+      return ((Number(b.level) || 0) - (Number(a.level) || 0)) || a.name.localeCompare(b.name, "sv");
     });
 
     if (status) {
@@ -304,6 +405,14 @@
           : `<span class="p-prof-tag" style="opacity:0.55">Inga primära yrken</span>`)
         : `<span class="p-prof-tag" style="opacity:0.55">Profil visas vid level 10</span>`;
 
+      let footLeft = det.lastLogin ? `Sedd ${esc(formatRelativeTime(det.lastLogin))}` : esc(rankLabel);
+      if (f.sort === "hk") footLeft = `<span class="p-sort-metric">⚔️ ${(det.honorableKills || 0).toLocaleString("sv-SE")} HKs</span>`;
+      else if (f.sort === "quests") footLeft = `<span class="p-sort-metric">📜 ${(det.questsCompleted || 0).toLocaleString("sv-SE")} quests</span>`;
+      else if (f.sort === "hp") footLeft = `<span class="p-sort-metric">❤️ ${((det.stats && det.stats.health) || 0).toLocaleString("sv-SE")} HP</span>`;
+      else if (f.sort === "sp") footLeft = `<span class="p-sort-metric">✨ ${(det.stats && det.stats.spellPower) || 0} SP</span>`;
+      else if (f.sort === "ap") footLeft = `<span class="p-sort-metric">💪 ${(det.stats && det.stats.attackPower) || 0} AP</span>`;
+      else if (f.sort === "recipes") footLeft = `<span class="p-sort-metric">📖 ${recipeCountFor(m)} recept</span>`;
+
       card.innerHTML = `
         <div class="p-card-art">
           ${artInner}
@@ -322,7 +431,7 @@
           </div>
           <div class="p-card-tags">${profHtml}</div>
           <div class="p-card-foot">
-            <span>${det.lastLogin ? `Sedd ${esc(formatRelativeTime(det.lastLogin))}` : esc(rankLabel)}</span>
+            <span>${footLeft}</span>
             <button type="button" class="p-sign-btn ${isSigned ? "signed" : ""}" data-sign="${esc(m.name)}">
               ${isSigned ? "✓ Anmäld" : "+ Raid"}
             </button>
@@ -821,10 +930,34 @@
       gvState.rosterFilter.rank = e.target.value;
       renderRosterGrid();
     });
-    document.getElementById("gvSort")?.addEventListener("change", (e) => {
-      gvState.rosterFilter.sort = e.target.value;
+    document.getElementById("gvRoleFilter")?.addEventListener("change", (e) => {
+      gvState.rosterFilter.role = e.target.value;
       renderRosterGrid();
     });
+    document.getElementById("gvSort")?.addEventListener("change", (e) => {
+      setSort(e.target.value, false);
+    });
+    document.getElementById("gvSortDir")?.addEventListener("click", () => {
+      gvState.rosterFilter.sortDir = gvState.rosterFilter.sortDir === "desc" ? "asc" : "desc";
+      syncSortControls();
+      renderRosterGrid();
+    });
+    document.getElementById("gvResetFilters")?.addEventListener("click", () => {
+      gvState.rosterFilter.search = "";
+      gvState.rosterFilter.only60 = false;
+      gvState.rosterFilter.active7d = false;
+      gvState.rosterFilter.rank = "all";
+      gvState.rosterFilter.role = "all";
+      gvState.rosterFilter.classes.clear();
+      const s = document.getElementById("gvSearch"); if (s) s.value = "";
+      const o60 = document.getElementById("gvOnly60"); if (o60) o60.checked = false;
+      const a7 = document.getElementById("gvActive7d"); if (a7) a7.checked = false;
+      const rk = document.getElementById("gvRankFilter"); if (rk) rk.value = "all";
+      const rl = document.getElementById("gvRoleFilter"); if (rl) rl.value = "all";
+      renderRosterClassChips();
+      renderRosterGrid();
+    });
+    syncSortControls();
 
     document.getElementById("gvCraftSearch")?.addEventListener("input", (e) => {
       gvState.craftFilter.search = e.target.value;
