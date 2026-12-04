@@ -110,6 +110,63 @@
   cursor: pointer;
 }
 
+.gv-sort-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.gv-sort-dir {
+  min-width: 86px;
+  justify-content: center;
+  font-weight: 600;
+}
+
+.gv-sort-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.gv-sort-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+  margin-right: 2px;
+}
+
+.sort-pill {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.sort-pill:hover {
+  color: var(--text);
+  border-color: var(--border-hi);
+}
+
+.sort-pill.active {
+  background: rgba(240, 180, 41, 0.16);
+  border-color: var(--gold);
+  color: #ffe396;
+}
+
+.p-sort-metric {
+  color: var(--gold);
+  font-weight: 700;
+}
+
 .gv-chips-row {
   display: flex;
   flex-wrap: wrap;
