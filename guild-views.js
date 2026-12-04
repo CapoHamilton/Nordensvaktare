@@ -601,7 +601,7 @@
             <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, pct)}%"></div></div>
             ${tPills}
           </div>`;
-        }).join("")}</div>${!hasDetailedTalents ? `<div class="cm-talent-hint">Enskilda talents (namn, rank &amp; tooltip) laddas automatiskt så fort er GitHub Action har kört första gången.</div>` : ""}`
+        }).join("")}</div>`
       : `<div class="muted">Ingen talangdata.</div>`;
 
     const profs = det.professions || [];
