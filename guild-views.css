@@ -1022,6 +1022,134 @@
 }
 
 /* === FLIK 0: HEM / STARTSIDA === */
+.home-edit-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.home-draft-badge {
+  margin-right: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffe396;
+  background: rgba(240, 180, 41, 0.14);
+  border: 1px solid rgba(240, 180, 41, 0.45);
+  padding: 4px 10px;
+  border-radius: 7px;
+}
+
+.home-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.home-edit-modal {
+  width: min(860px, 95vw) !important;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.home-edit-body {
+  padding: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.he-section {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.he-section h4 {
+  margin: 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--gold);
+}
+
+.he-section label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.he-section input,
+.he-section textarea {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  resize: vertical;
+}
+
+.he-section input:focus,
+.he-section textarea:focus {
+  border-color: var(--gold);
+}
+
+.he-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.he-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.he-dynamic-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.he-item-row {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr auto;
+  gap: 8px;
+  align-items: start;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 7px;
+  padding: 8px;
+}
+
+.home-edit-footer {
+  justify-content: space-between !important;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.he-footer-left,
+.he-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .home-hero {
   background:
     radial-gradient(ellipse at 18% 20%, rgba(201, 42, 42, 0.28), transparent 55%),
