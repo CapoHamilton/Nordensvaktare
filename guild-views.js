@@ -8,7 +8,7 @@
     titlePrefix: "Välkommen till",
     titleHighlight: "Nordens Väktare",
     lead: "En svensk Horde-guild på WoW Forever där gemenskap, skratt och laganda går hand i hand med ambitionen att köra allt spelet har att erbjuda — från 5-manna och WoW Forever-dungeons till 10-, 20- och 40-mannaraids.",
-    discordUrl: "https://discord.gg/",
+    discordUrl: "https://discord.gg/XwDZr3nEG",
     discordBtnLabel: "💬 Gå med i vår Discord",
     aboutTitle: "🔥 Om Nordens Väktare",
     aboutText: "Nordens Väktare samlar svenska spelare på Horde-sidan som vill uppleva hela Classic & WoW Forever tillsammans i en mogen, hjälpsam och inkluderande miljö. Oavsett om du fortfarande levlar mot 60, jagar pre-BiS i dungeons eller är redo att kliva in i raids finns det en plats för dig här.",
@@ -245,8 +245,8 @@
 
     const d1 = document.getElementById("homeDiscordLink");
     const d2 = document.getElementById("homeDiscordLink2");
-    if (d1) { d1.href = c.discordUrl || "https://discord.gg/"; d1.textContent = c.discordBtnLabel || "💬 Gå med i vår Discord"; }
-    if (d2) { d2.href = c.discordUrl || "https://discord.gg/"; d2.textContent = c.discordBannerBtn || "Öppna Nordens Väktare Discord →"; }
+    if (d1) { d1.href = c.discordUrl || "https://discord.gg/XwDZr3nEG"; d1.textContent = c.discordBtnLabel || "💬 Gå med i vår Discord"; }
+    if (d2) { d2.href = c.discordUrl || "https://discord.gg/XwDZr3nEG"; d2.textContent = c.discordBannerBtn || "Öppna Nordens Väktare Discord →"; }
 
     const pillarsEl = document.getElementById("homePillars");
     if (pillarsEl) {
@@ -432,7 +432,7 @@
     return {
       ...homeContent,
       overline: document.getElementById("heOverline").value.trim(),
-      discordUrl: document.getElementById("heDiscordUrl").value.trim() || "https://discord.gg/",
+      discordUrl: document.getElementById("heDiscordUrl").value.trim() || "https://discord.gg/XwDZr3nEG",
       titlePrefix: document.getElementById("heTitlePrefix").value.trim(),
       titleHighlight: document.getElementById("heTitleHighlight").value.trim(),
       lead: document.getElementById("heLead").value.trim(),
