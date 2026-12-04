@@ -409,8 +409,6 @@
     document.getElementById("heOfficersTitle").value = c.officersTitle || "";
     document.getElementById("heOfficersText").value = c.officersText || "";
     document.getElementById("heRulesTitle").value = c.rulesTitle || "";
-    document.getElementById("heDiscordBannerTitle").value = c.discordBannerTitle || "";
-    document.getElementById("heDiscordBannerText").value = c.discordBannerText || "";
 
     const pList = document.getElementById("hePillarsList");
     pList.innerHTML = "";
@@ -441,8 +439,6 @@
       officersTitle: document.getElementById("heOfficersTitle").value.trim(),
       officersText: document.getElementById("heOfficersText").value.trim(),
       rulesTitle: document.getElementById("heRulesTitle").value.trim(),
-      discordBannerTitle: document.getElementById("heDiscordBannerTitle").value.trim(),
-      discordBannerText: document.getElementById("heDiscordBannerText").value.trim(),
       pillars: readRows("hePillarsList"),
       rules: readRows("heRulesList"),
     };
