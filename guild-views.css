@@ -1253,6 +1253,24 @@
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 12px;
+  transition: opacity 0.28s ease;
+}
+
+.heroes-strip.is-fading {
+  opacity: 0.2;
+}
+
+.showcase-page-pill {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--gold);
+  background: rgba(240, 180, 41, 0.14);
+  border: 1px solid rgba(240, 180, 41, 0.35);
+  padding: 2px 8px;
+  border-radius: 999px;
+  vertical-align: middle;
 }
 
 .hero-mini-card {
@@ -1264,6 +1282,8 @@
     radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--cls-color, #c92a2a) 28%, transparent), transparent 65%),
     linear-gradient(175deg, #1a1520 0%, #0a0c12 90%);
   cursor: pointer;
+  display: flex;
+  flex-direction: column;
   transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -1280,9 +1300,43 @@
   overflow: hidden;
 }
 
+.hero-award-badge {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  bottom: 7px;
+  z-index: 4;
+  background: rgba(11, 14, 22, 0.88);
+  border: 1px solid rgba(240, 180, 41, 0.55);
+  backdrop-filter: blur(5px);
+  border-radius: 7px;
+  padding: 4px 7px;
+  line-height: 1.25;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+.hero-award-title {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffe07d;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero-award-detail {
+  display: block;
+  font-size: 10px;
+  color: #cdd6e8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .hero-mini-foot {
   padding: 8px 10px;
-  background: rgba(11, 14, 21, 0.92);
+  background: rgba(11, 14, 21, 0.94);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -1301,6 +1355,64 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* === FÖRST TILL 60 HALL OF FAME === */
+.first60-card {
+  margin-bottom: 20px;
+}
+
+.first60-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  gap: 8px;
+}
+
+.first60-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.03);
+  border-left: 3px solid var(--cls-color, var(--gold));
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.first60-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.first60-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.first60-pos {
+  font-weight: 800;
+  color: var(--gold);
+  min-width: 24px;
+  font-size: 12px;
+}
+
+.first60-date {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.first60-cls-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(240, 180, 41, 0.16);
+  color: #ffe07d;
+  border: 1px solid rgba(240, 180, 41, 0.4);
 }
 
 .home-overline {
