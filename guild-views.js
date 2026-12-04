@@ -1,8 +1,40 @@
 (() => {
   "use strict";
 
-  // Byt ut denna länk mot er riktiga Discord-inbjudan!
-  const DISCORD_INVITE_URL = "https://discord.gg/";
+  const HOME_DRAFT_KEY = "nv_home_content_draft_v1";
+
+  const DEFAULT_HOME_CONTENT = {
+    overline: "HORDE • WOW FOREVER EU • SVENSK GUILD",
+    titlePrefix: "Välkommen till",
+    titleHighlight: "Nordens Väktare",
+    lead: "En svensk Horde-guild på WoW Forever där gemenskap, skratt och laganda går hand i hand med ambitionen att köra allt spelet har att erbjuda — från 5-manna och WoW Forever-dungeons till 10-, 20- och 40-mannaraids.",
+    discordUrl: "https://discord.gg/",
+    discordBtnLabel: "💬 Gå med i vår Discord",
+    aboutTitle: "🔥 Om Nordens Väktare",
+    aboutText: "Nordens Väktare samlar svenska spelare på Horde-sidan som vill uppleva hela Classic & WoW Forever tillsammans i en mogen, hjälpsam och inkluderande miljö. Oavsett om du fortfarande levlar mot 60, jagar pre-BiS i dungeons eller är redo att kliva in i raids finns det en plats för dig här.",
+    pillars: [
+      { title: "⚔️ Mål: Köra allt", text: "ZG, AQ20, MC, BWL, AQ40, Naxx & alla WoW Forever custom dungeons." },
+      { title: "🤝 Svensk gemenskap", text: "Hjälpsam guildchatt, guild-crafting och gemensamma dungeon-kvällar." },
+      { title: "🎯 Struktur utan drama", text: "Tydlig raid-planering, schysst fördelning och fokus på att ha kul tillsammans." },
+    ],
+    officersTitle: "👑 Guildledning & Kontakt",
+    officersText: "Har du frågor, vill ansöka till guilden eller prata raid-setup? Hugg tag i någon i ledningen in-game eller på Discord!",
+    rulesTitle: "📜 Guild- & Raidregler",
+    rules: [
+      { title: "Respekt & god ton", text: "Vi behandlar varandra (och spelare utanför guilden) med respekt. Inget drama, mobbning eller toxic beteende i guildchatt, raids eller Discord." },
+      { title: "Anmälan & punktlighet", text: "Anmäl dig i god tid via Discord inför raids. Får du förhinder — meddela i tid så vi hinner justera uppställningen i Raid Plannern." },
+      { title: "Förberedelser inför raid", text: "Kom i tid med reparerad gear, rätt enchants/consumables för din roll och lyssna i Discord under genomgångar och pull." },
+      { title: "Rättvis loot & lagets bästa", text: "Loot går till det som stärker raiden och sker utan gnäll. Vi gläds åt varandras uppgraderingar — alla får sin tur." },
+      { title: "Hjälp guilden växa", text: "Använd gärna vår Crafting-flik för att anlita guildens egna crafters, hjälp folk med quests/dungeons och bidra till en skön stämning!" },
+      { title: "Discord är vår samlingsplats", text: "All raid-info, schema, anmälningar och röstchatt sker på Discord. Se till att gå med på servern så du inte missar något." },
+    ],
+    discordBannerTitle: "💬 Häng med oss på Discord!",
+    discordBannerText: "Raid-anmälningar, röstchatt, dungeon-grupper, crafting-förfrågningar och gött snack dygnet runt.",
+    discordBannerBtn: "Öppna Nordens Väktare Discord →",
+  };
+
+  let homeContent = JSON.parse(JSON.stringify(DEFAULT_HOME_CONTENT));
+  let homeHasLocalDraft = false;
 
   const RANK_NAMES = {
     0: "Guild Master",
@@ -161,12 +193,86 @@
     if (target === "roster") renderRosterGrid();
   }
 
-  // === FLIK 0: HEM / STARTSIDA ===
+  // === FLIK 0: HEM / STARTSIDA + REDIGERINGSLÄGE ===
+  function mergeHomeContent(raw) {
+    if (!raw || typeof raw !== "object") return JSON.parse(JSON.stringify(DEFAULT_HOME_CONTENT));
+    return {
+      ...DEFAULT_HOME_CONTENT,
+      ...raw,
+      pillars: Array.isArray(raw.pillars) ? raw.pillars : DEFAULT_HOME_CONTENT.pillars,
+      rules: Array.isArray(raw.rules) ? raw.rules : DEFAULT_HOME_CONTENT.rules,
+    };
+  }
+
+  async function loadHomeContent() {
+    // 1. Försök ladda publicerad home-content.json
+    if (location.protocol !== "file:") {
+      try {
+        const res = await fetch(`home-content.json?t=${Date.now()}`, { cache: "no-store" });
+        if (res.ok) {
+          homeContent = mergeHomeContent(await res.json());
+        }
+      } catch (_) {}
+    }
+    // 2. Om lokalt utkast finns i localStorage, använd det för förhandsgranskning
+    try {
+      const draftRaw = localStorage.getItem(HOME_DRAFT_KEY);
+      if (draftRaw) {
+        homeContent = mergeHomeContent(JSON.parse(draftRaw));
+        homeHasLocalDraft = true;
+      }
+    } catch (_) {}
+    renderHome();
+  }
+
   function renderHome() {
+    const c = homeContent;
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val || ""; };
+
+    setText("homeOverline", c.overline);
+    const titleEl = document.getElementById("homeTitle");
+    if (titleEl) {
+      titleEl.innerHTML = `${esc(c.titlePrefix)} <span>${esc(c.titleHighlight)}</span>`;
+    }
+    setText("homeLead", c.lead);
+    setText("homeAboutTitle", c.aboutTitle);
+    setText("homeAboutText", c.aboutText);
+    setText("homeOfficersTitle", c.officersTitle);
+    setText("homeOfficersText", c.officersText);
+    setText("homeRulesTitle", c.rulesTitle);
+    setText("homeDiscordBannerTitle", c.discordBannerTitle);
+    setText("homeDiscordBannerText", c.discordBannerText);
+
     const d1 = document.getElementById("homeDiscordLink");
     const d2 = document.getElementById("homeDiscordLink2");
-    if (d1) d1.href = DISCORD_INVITE_URL;
-    if (d2) d2.href = DISCORD_INVITE_URL;
+    if (d1) { d1.href = c.discordUrl || "https://discord.gg/"; d1.textContent = c.discordBtnLabel || "💬 Gå med i vår Discord"; }
+    if (d2) { d2.href = c.discordUrl || "https://discord.gg/"; d2.textContent = c.discordBannerBtn || "Öppna Nordens Väktare Discord →"; }
+
+    const pillarsEl = document.getElementById("homePillars");
+    if (pillarsEl) {
+      pillarsEl.innerHTML = (c.pillars || []).map((p) => `
+        <div class="pillar-item">
+          <strong>${esc(p.title)}</strong>
+          <span>${esc(p.text)}</span>
+        </div>
+      `).join("");
+    }
+
+    const rulesEl = document.getElementById("homeRulesGrid");
+    if (rulesEl) {
+      rulesEl.innerHTML = (c.rules || []).map((r, idx) => `
+        <div class="rule-item">
+          <span class="rule-num">${String(idx + 1).padStart(2, "0")}</span>
+          <div>
+            <strong>${esc(r.title)}</strong>
+            <p>${esc(r.text)}</p>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("homeDraftBadge")?.classList.toggle("hidden", !homeHasLocalDraft);
+    document.getElementById("btnResetHomeDraft")?.classList.toggle("hidden", !homeHasLocalDraft);
 
     const ms = gvState.members;
     const statsEl = document.getElementById("homeHeroStats");
@@ -209,6 +315,72 @@
         offEl.appendChild(card);
       }
     }
+  }
+
+  function makeEditorItemRow(item, onRemove) {
+    const row = document.createElement("div");
+    row.className = "he-item-row";
+    row.innerHTML = `
+      <input type="text" class="he-row-title" placeholder="Rubrik" value="${esc(item.title || "")}" />
+      <textarea class="he-row-text" rows="2" placeholder="Beskrivning">${esc(item.text || "")}</textarea>
+      <button type="button" class="btn btn-xs btn-ghost he-row-del" title="Ta bort">🗑️</button>
+    `;
+    row.querySelector(".he-row-del").addEventListener("click", () => {
+      row.remove();
+      if (onRemove) onRemove();
+    });
+    return row;
+  }
+
+  function openHomeEditor() {
+    const c = homeContent;
+    document.getElementById("heOverline").value = c.overline || "";
+    document.getElementById("heDiscordUrl").value = c.discordUrl || "";
+    document.getElementById("heTitlePrefix").value = c.titlePrefix || "";
+    document.getElementById("heTitleHighlight").value = c.titleHighlight || "";
+    document.getElementById("heLead").value = c.lead || "";
+    document.getElementById("heAboutTitle").value = c.aboutTitle || "";
+    document.getElementById("heAboutText").value = c.aboutText || "";
+    document.getElementById("heOfficersTitle").value = c.officersTitle || "";
+    document.getElementById("heOfficersText").value = c.officersText || "";
+    document.getElementById("heRulesTitle").value = c.rulesTitle || "";
+    document.getElementById("heDiscordBannerTitle").value = c.discordBannerTitle || "";
+    document.getElementById("heDiscordBannerText").value = c.discordBannerText || "";
+
+    const pList = document.getElementById("hePillarsList");
+    pList.innerHTML = "";
+    (c.pillars || []).forEach((p) => pList.appendChild(makeEditorItemRow(p)));
+
+    const rList = document.getElementById("heRulesList");
+    rList.innerHTML = "";
+    (c.rules || []).forEach((r) => rList.appendChild(makeEditorItemRow(r)));
+
+    document.getElementById("homeEditModal").classList.remove("hidden");
+  }
+
+  function collectHomeEditorData() {
+    const readRows = (id) => Array.from(document.querySelectorAll(`#${id} .he-item-row`)).map((row) => ({
+      title: row.querySelector(".he-row-title").value.trim(),
+      text: row.querySelector(".he-row-text").value.trim(),
+    })).filter((x) => x.title || x.text);
+
+    return {
+      ...homeContent,
+      overline: document.getElementById("heOverline").value.trim(),
+      discordUrl: document.getElementById("heDiscordUrl").value.trim() || "https://discord.gg/",
+      titlePrefix: document.getElementById("heTitlePrefix").value.trim(),
+      titleHighlight: document.getElementById("heTitleHighlight").value.trim(),
+      lead: document.getElementById("heLead").value.trim(),
+      aboutTitle: document.getElementById("heAboutTitle").value.trim(),
+      aboutText: document.getElementById("heAboutText").value.trim(),
+      officersTitle: document.getElementById("heOfficersTitle").value.trim(),
+      officersText: document.getElementById("heOfficersText").value.trim(),
+      rulesTitle: document.getElementById("heRulesTitle").value.trim(),
+      discordBannerTitle: document.getElementById("heDiscordBannerTitle").value.trim(),
+      discordBannerText: document.getElementById("heDiscordBannerText").value.trim(),
+      pillars: readRows("hePillarsList"),
+      rules: readRows("heRulesList"),
+    };
   }
 
   function updatePlannerBadge() {
@@ -1005,6 +1177,54 @@
       btn.addEventListener("click", () => switchTab(btn.dataset.gotoTab));
     });
 
+    // Redigeringsläge för Hem-fliken
+    document.getElementById("btnEditHome")?.addEventListener("click", openHomeEditor);
+    document.getElementById("btnResetHomeDraft")?.addEventListener("click", async () => {
+      try { localStorage.removeItem(HOME_DRAFT_KEY); } catch (_) {}
+      homeHasLocalDraft = false;
+      homeContent = JSON.parse(JSON.stringify(DEFAULT_HOME_CONTENT));
+      await loadHomeContent();
+      app()?.showToast("Återställde till publicerade texter.");
+    });
+    document.getElementById("heAddPillar")?.addEventListener("click", () => {
+      document.getElementById("hePillarsList")?.appendChild(makeEditorItemRow({ title: "", text: "" }));
+    });
+    document.getElementById("heAddRule")?.addEventListener("click", () => {
+      document.getElementById("heRulesList")?.appendChild(makeEditorItemRow({ title: "", text: "" }));
+    });
+    document.getElementById("heSaveLocal")?.addEventListener("click", () => {
+      homeContent = collectHomeEditorData();
+      homeHasLocalDraft = true;
+      try { localStorage.setItem(HOME_DRAFT_KEY, JSON.stringify(homeContent)); } catch (_) {}
+      renderHome();
+      document.getElementById("homeEditModal").classList.add("hidden");
+      app()?.showToast("Sparade lokalt utkast! Använd Kopiera/Ladda ner JSON för att publicera för alla.");
+    });
+    document.getElementById("heCopyJson")?.addEventListener("click", async () => {
+      const jsonStr = JSON.stringify(collectHomeEditorData(), null, 2);
+      try {
+        await navigator.clipboard.writeText(jsonStr);
+        app()?.showToast("Kopierade home-content.json! Klistra in i GitHub eller skicka i chatten.");
+      } catch (_) {
+        app()?.showToast("Kunde inte kopiera automatiskt — använd Ladda ner JSON istället.");
+      }
+    });
+    document.getElementById("heDownloadJson")?.addEventListener("click", () => {
+      const jsonStr = JSON.stringify(collectHomeEditorData(), null, 2);
+      const blob = new Blob([jsonStr], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "home-content.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      app()?.showToast("Laddade ner home-content.json!");
+    });
+    const hem = document.getElementById("homeEditModal");
+    if (hem) {
+      hem.addEventListener("click", (e) => { if (e.target === hem) hem.classList.add("hidden"); });
+    }
+
     document.getElementById("gvSearch")?.addEventListener("input", (e) => {
       gvState.rosterFilter.search = e.target.value;
       renderRosterGrid();
@@ -1094,6 +1314,7 @@
   }
 
   bindGuildEvents();
+  loadHomeContent();
 
   // Om data redan hann laddas innan guild-views.js kördes
   if (app() && app().getState().rawGuildData) {
