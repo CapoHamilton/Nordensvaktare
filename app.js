@@ -246,6 +246,10 @@
       : "";
     document.getElementById("guildMeta").textContent =
       `${state.players.length} medlemmar (${lv60Count} st Lv 60) • WoW Forever EU${updatedTxt}`;
+
+    // Exponera rådata till guild-views.js
+    state.rawGuildData = guildData;
+    window.dispatchEvent(new CustomEvent("nv:data-ready", { detail: { guildData, state } }));
   }
 
   async function loadRoster(forceLive = false) {
@@ -975,6 +979,29 @@
       showToast(`Markerade ${matched} matchande spelare!`);
     });
   }
+
+  // Brygga för extra flikar (guild-views.js)
+  window.NV_APP = {
+    CLASS_COLORS,
+    CLASS_ORDER,
+    ROLES,
+    inferRole,
+    getState: () => state,
+    showToast,
+    isSigned: (id) => state.signedIds.has(id),
+    toggleSignup: (id) => {
+      if (state.signedIds.has(id)) {
+        state.signedIds.delete(id);
+        removePlayerFromBoard(id);
+      } else {
+        state.signedIds.add(id);
+      }
+      saveLocal();
+      renderAll();
+      window.dispatchEvent(new CustomEvent("nv:signups-changed"));
+      return state.signedIds.has(id);
+    },
+  };
 
   // Init
   loadLocal();
