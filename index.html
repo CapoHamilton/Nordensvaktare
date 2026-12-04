@@ -92,15 +92,17 @@
       <div class="home-hero-stats" id="homeHeroStats"></div>
     </div>
 
-    <!-- SPOTLIGHT: GUILDENS HJÄLTAR (3D-RENDERS) -->
-    <div class="home-showcase">
+    <!-- SPOTLIGHT: GUILDENS HJÄLTAR (ROTERANDE MED UTMÄRKELSER) -->
+    <div class="home-showcase" id="homeShowcase">
       <div class="home-showcase-head">
         <div>
-          <h3>⚔️ Hjältar i Nordens Väktare</h3>
-          <span class="muted">Ett urval av våra kämpar i Azeroth — klicka på en spelare för Armory &amp; gear</span>
+          <h3>🏆 Hjältar i Nordens Väktare <span class="showcase-page-pill" id="heroPageInfo"></span></h3>
+          <span class="muted">Roterar automatiskt bland guildens utmärkelser — klicka på en hjälte för Armory &amp; gear</span>
         </div>
         <div class="home-showcase-actions">
-          <button type="button" class="btn btn-xs btn-ghost" id="btnShuffleHeroes">↻ Visa andra</button>
+          <button type="button" class="btn btn-xs btn-ghost" id="btnPrevHeroes" title="Föregående hjältar">◀</button>
+          <button type="button" class="btn btn-xs btn-ghost" id="btnNextHeroes" title="Nästa hjältar">▶</button>
+          <button type="button" class="btn btn-xs btn-ghost" id="btnShuffleHeroes" title="Blanda ordningen">↻ Blanda</button>
           <button type="button" class="btn btn-xs btn-secondary" data-goto-tab="roster">Alla medlemmar →</button>
         </div>
       </div>
@@ -254,6 +256,8 @@
         <div id="gvRaceBars"></div>
       </div>
     </div>
+    <h2 class="section-heading">🥇 Först till Level 60 — Hall of Fame</h2>
+    <div class="gv-card first60-card" id="gvFirst60"></div>
     <h2 class="section-heading">🏆 Guild-rekord &amp; Topplistor</h2>
     <div class="leaderboards-grid" id="gvLeaderboards"></div>
   </section>
