@@ -260,7 +260,12 @@
     return Number.isNaN(t) ? 0 : t;
   }
 
+  function hasFullProfiles(data) {
+    return Boolean(data && Array.isArray(data.members) && data.members.some((m) => m.details && (m.details.render || m.details.equipment)));
+  }
+
   function saveRosterCache(data) {
+    if (!hasFullProfiles(data)) return;
     try {
       localStorage.setItem(ROSTER_CACHE_KEY, JSON.stringify(data));
     } catch (_) {}
@@ -271,7 +276,7 @@
       const raw = localStorage.getItem(ROSTER_CACHE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      return parsed && Array.isArray(parsed.members) ? parsed : null;
+      return hasFullProfiles(parsed) ? parsed : null;
     } catch (_) {
       return null;
     }
@@ -315,23 +320,21 @@
   }
 
   async function loadRoster(forceLive = false) {
-    // 1. Direktvisning (0 ms) från localStorage-cache eller inbäddad fallback vid sidstart
+    // 1. Direktvisning (0 ms) från fullständig localStorage-cache vid sidstart
     if (!forceLive && !state.rawGuildData) {
       const cached = loadRosterCache();
-      const initial = (cached && tsOf(cached) >= tsOf(window.NV_FALLBACK_GUILD))
-        ? cached
-        : (window.NV_FALLBACK_GUILD || cached);
-      if (initial) {
-        hydratePlayers(initial);
+      if (cached) {
+        hydratePlayers(cached);
         renderAll();
       }
     }
 
     const prevData = state.rawGuildData;
     const prevTs = tsOf(prevData);
+    const prevFull = hasFullProfiles(prevData);
     let bestData = null;
 
-    // 2. Hämta egen lokal nordensvaktare.json (snabbast)
+    // 2. Hämta egen lokal nordensvaktare.json (snabbast, har fulla profiler + 3D-renders)
     if (location.protocol !== "file:") {
       const localData = await fetchJsonSafe(LOCAL_URL, 6000);
       if (localData) bestData = localData;
@@ -346,16 +349,32 @@
       }
     }
 
-    if (bestData && tsOf(bestData) > prevTs) {
-      const diffTxt = describeRosterDiff(prevData, bestData);
+    const shouldApply = bestData && (
+      tsOf(bestData) > prevTs ||
+      (!prevFull && hasFullProfiles(bestData)) ||
+      !prevData
+    );
+
+    if (shouldApply) {
+      const diffTxt = prevFull ? describeRosterDiff(prevData, bestData) : null;
       hydratePlayers(bestData);
       renderAll();
       saveRosterCache(bestData);
       if (forceLive || diffTxt) {
         showToast(diffTxt ? `Roster uppdaterad! (${diffTxt})` : "Hämtade färsk roster för Nordens Väktare!");
       }
-    } else if (forceLive) {
+      return;
+    }
+
+    if (forceLive) {
       showToast(bestData ? "Du har redan senaste rostern!" : "Kunde inte nå ny roster just nu.");
+      return;
+    }
+
+    // Sista fallback (t.ex. offline via file://)
+    if (!state.rawGuildData && window.NV_FALLBACK_GUILD) {
+      hydratePlayers(window.NV_FALLBACK_GUILD);
+      renderAll();
     }
   }
 
