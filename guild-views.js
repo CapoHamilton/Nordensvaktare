@@ -93,6 +93,23 @@
     return profs.filter((p) => p.type === "primary");
   }
 
+  // Beräkna exakt beskärning av Blizzard 1600x1200 main-raw.png med hjälp av render.box
+  function buildCropStyle(box, aspect = 1) {
+    if (!box || !box.W || !box.H || !box.w || !box.h) {
+      return "width:100%;height:100%;object-fit:contain;left:0;top:0;";
+    }
+    const fill = 0.86;
+    const scaleByW = (box.W / box.w) * fill * 100;
+    const scaleByH = (box.W / (box.h * aspect)) * fill * 100;
+    const widthPct = Math.min(scaleByW, scaleByH);
+    const heightPct = widthPct * (box.H / box.W) * aspect;
+    const cx = (box.x + box.w / 2) / box.W;
+    const cy = (box.y + box.h / 2) / box.H;
+    const leftPct = 50 - cx * widthPct;
+    const topPct = 52 - cy * heightPct;
+    return `width:${widthPct.toFixed(2)}%;height:auto;left:${leftPct.toFixed(2)}%;top:${topPct.toFixed(2)}%;`;
+  }
+
   // === FLIKBYTARE ===
   function switchTab(tabName, updateHash = true) {
     const valid = ["roster", "planner", "stats", "crafting"];
@@ -235,50 +252,81 @@
     for (const m of list) {
       const det = m.details || {};
       const color = classColor(m.className);
-      const avatarUrl = det.render && det.render.avatar;
-      const specTxt = specSummary(m);
-      const roleKey = app() ? app().inferRole(m.className, det.spec && det.spec.name) : "melee";
+      const renderObj = det.render || {};
+      const mainUrl = renderObj.main;
+      const avatarUrl = renderObj.avatar;
+      const specName = det.spec && det.spec.name ? det.spec.name : "";
+      const roleKey = app() ? app().inferRole(m.className, specName) : "melee";
       const roleIcon = (app() && app().ROLES[roleKey] && app().ROLES[roleKey].icon) || "";
       const profs = primaryProfs(m);
       const isSigned = app() && app().isSigned(m.name);
       const rankLabel = RANK_NAMES[m.rank] || `Rank ${m.rank}`;
+      const shortRace = (m.race || "").replace(" Skyborne", "");
+      const lvlPct = Math.min(100, Math.round(((Number(m.level) || 1) / 60) * 100));
 
       const card = document.createElement("article");
       card.className = "p-card";
       card.style.setProperty("--cls-color", color);
 
-      const avatarHtml = avatarUrl
-        ? `<img class="p-avatar" src="${esc(avatarUrl)}" alt="${esc(m.name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';" /><div class="p-avatar-fallback" style="display:none">${esc(m.name.slice(0, 2).toUpperCase())}</div>`
-        : `<div class="p-avatar-fallback">${esc(m.name.slice(0, 2).toUpperCase())}</div>`;
+      let artInner = "";
+      if (mainUrl) {
+        const crop = buildCropStyle(renderObj.box, 1);
+        artInner = `
+          <span class="p-card-race-bg" aria-hidden="true">${esc(shortRace || m.className)}</span>
+          <span class="p-card-floor" aria-hidden="true"></span>
+          <img class="p-card-figure" src="${esc(mainUrl)}" alt="${esc(m.name)}" style="${crop}" loading="lazy" decoding="async"
+               onerror="this.style.display='none';this.nextElementSibling.style.display='grid';" />
+          <div class="p-card-avatar-center" style="display:none">
+            <div class="p-avatar-fallback">${esc(m.name.slice(0, 2).toUpperCase())}</div>
+          </div>
+        `;
+      } else if (avatarUrl) {
+        artInner = `
+          <span class="p-card-race-bg" aria-hidden="true">${esc(shortRace || m.className)}</span>
+          <div class="p-card-avatar-center">
+            <img class="p-avatar" src="${esc(avatarUrl)}" alt="${esc(m.name)}" loading="lazy"
+                 onerror="this.style.display='none';this.nextElementSibling.style.display='grid';" />
+            <div class="p-avatar-fallback" style="display:none">${esc(m.name.slice(0, 2).toUpperCase())}</div>
+          </div>
+        `;
+      } else {
+        artInner = `
+          <span class="p-card-race-bg" aria-hidden="true">${esc(shortRace || m.className)}</span>
+          <div class="p-card-avatar-center">
+            <div class="p-avatar-fallback">${esc(m.name.slice(0, 2).toUpperCase())}</div>
+          </div>
+        `;
+      }
 
-      const profHtml = profs.length
-        ? profs.map((p) => `<span class="p-prof-tag">${esc(p.name)} <strong>${p.skill}</strong></span>`).join("")
-        : `<span class="p-prof-tag" style="opacity:0.5">Inga primära yrken</span>`;
+      const profHtml = det.professions
+        ? (profs.length
+          ? profs.map((p) => `<span class="p-prof-tag">${esc(p.name)} <strong>${p.skill}</strong></span>`).join("")
+          : `<span class="p-prof-tag" style="opacity:0.55">Inga primära yrken</span>`)
+        : `<span class="p-prof-tag" style="opacity:0.55">Profil visas vid level 10</span>`;
 
       card.innerHTML = `
-        <div class="p-card-top">
-          <div class="p-avatar-wrap">
-            ${avatarHtml}
-            <span class="p-lvl-badge ${m.level >= 60 ? "is-60" : ""}">${m.level}</span>
-          </div>
-          <div class="p-ident">
-            <div class="p-name-row">
-              <span class="p-name">${esc(m.name)}</span>
-              ${m.surname ? `<span class="p-surname">${esc(m.surname)}</span>` : ""}
-            </div>
-            <div class="p-meta-line">${esc(m.race || "")} ${esc(m.className)} ${roleIcon}</div>
-            <div class="p-spec-line">
-              <span class="p-rank-pill rank-${m.rank}">${esc(rankLabel)}</span>
-              <span>${esc(specTxt || "Ingen spec")}</span>
-            </div>
-          </div>
+        <div class="p-card-art">
+          ${artInner}
+          <span class="p-lvl-badge ${m.level >= 60 ? "is-60" : ""}"><b>${m.level}</b><span>LVL</span></span>
+          ${m.rank <= 2 ? `<span class="p-art-rank rank-${m.rank}">${esc(rankLabel)}</span>` : ""}
+          <span class="p-lvl-progress" title="Level ${m.level} av 60"><span style="width:${lvlPct}%"></span></span>
         </div>
-        <div class="p-card-tags">${profHtml}</div>
-        <div class="p-card-foot">
-          <span>Aktiv: ${esc(formatRelativeTime(det.lastLogin))}</span>
-          <button type="button" class="p-sign-btn ${isSigned ? "signed" : ""}" data-sign="${esc(m.name)}">
-            ${isSigned ? "✓ Anmäld" : "+ Raid"}
-          </button>
+        <div class="p-card-body">
+          <div class="p-name-row">
+            <span class="p-name">${esc(m.name)}</span>
+            ${m.surname ? `<span class="p-surname">${esc(m.surname)}</span>` : ""}
+          </div>
+          <div class="p-meta-line">
+            ${esc(specName ? `${specName} ${m.className}` : m.className)} ${roleIcon}
+            ${shortRace ? `<span class="muted-dot">· ${esc(shortRace)}</span>` : ""}
+          </div>
+          <div class="p-card-tags">${profHtml}</div>
+          <div class="p-card-foot">
+            <span>${det.lastLogin ? `Sedd ${esc(formatRelativeTime(det.lastLogin))}` : esc(rankLabel)}</span>
+            <button type="button" class="p-sign-btn ${isSigned ? "signed" : ""}" data-sign="${esc(m.name)}">
+              ${isSigned ? "✓ Anmäld" : "+ Raid"}
+            </button>
+          </div>
         </div>
       `;
 
@@ -380,10 +428,13 @@
       renderRosterGrid();
     };
 
-    const renderUrl = (det.render && (det.render.main || det.render.avatar)) || "";
-    const renderHtml = renderUrl
-      ? `<img class="cm-render-img" src="${esc(renderUrl)}" alt="${esc(m.name)}" />`
-      : `<div class="p-avatar-fallback" style="width:96px;height:96px;font-size:34px;--cls-color:${color}">${esc(m.name.slice(0, 2).toUpperCase())}</div>`;
+    const renderObj = det.render || {};
+    const renderUrl = renderObj.main || renderObj.avatar || "";
+    const renderHtml = renderObj.main
+      ? `<span class="p-card-floor" aria-hidden="true"></span><img class="p-card-figure" src="${esc(renderObj.main)}" alt="${esc(m.name)}" style="${buildCropStyle(renderObj.box, 270 / 310)}" />`
+      : renderUrl
+        ? `<img class="cm-render-img" src="${esc(renderUrl)}" alt="${esc(m.name)}" />`
+        : `<div class="p-avatar-fallback" style="width:96px;height:96px;font-size:34px;--cls-color:${color}">${esc(m.name.slice(0, 2).toUpperCase())}</div>`;
 
     const eq = det.equipment || [];
     const gearHtml = eq.length
