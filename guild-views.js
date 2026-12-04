@@ -413,6 +413,7 @@
       else if (f.sort === "ap") footLeft = `<span class="p-sort-metric">💪 ${(det.stats && det.stats.attackPower) || 0} AP</span>`;
       else if (f.sort === "recipes") footLeft = `<span class="p-sort-metric">📖 ${recipeCountFor(m)} recept</span>`;
 
+      const specTxt = specSummary(m);
       card.innerHTML = `
         <div class="p-card-art">
           ${artInner}
@@ -425,8 +426,8 @@
             <span class="p-name">${esc(m.name)}</span>
             ${m.surname ? `<span class="p-surname">${esc(m.surname)}</span>` : ""}
           </div>
-          <div class="p-meta-line">
-            ${esc(specName ? `${specName} ${m.className}` : m.className)} ${roleIcon}
+          <div class="p-meta-line" title="${esc(specTxt || m.className)}">
+            ${esc(specTxt ? `${specTxt} ${m.className}` : m.className)} ${roleIcon}
             ${shortRace ? `<span class="muted-dot">· ${esc(shortRace)}</span>` : ""}
           </div>
           <div class="p-card-tags">${profHtml}</div>
@@ -508,6 +509,19 @@
     if (tt) tt.classList.add("hidden");
   }
 
+  function showTalentTooltip(e, talent, treeName) {
+    const tt = document.getElementById("wowTooltip");
+    if (!tt || !talent) return;
+    const lines = [
+      `<div class="tt-title" style="color:var(--gold)">${esc(talent.name)}</div>`,
+      `<div class="tt-muted">${esc(treeName)} • Rank ${talent.rank}</div>`,
+    ];
+    if (talent.desc) lines.push(`<div class="tt-line" style="margin-top:5px">${esc(talent.desc)}</div>`);
+    tt.innerHTML = lines.join("");
+    tt.classList.remove("hidden");
+    moveItemTooltip(e);
+  }
+
   function openCharModal(charName) {
     const m = gvState.members.find((x) => x.name === charName);
     if (!m) return;
@@ -573,11 +587,21 @@
 
     const trees = (det.spec && det.spec.trees) || [];
     const totalPts = trees.reduce((acc, t) => acc + (t.points || 0), 0) || 1;
+    const hasDetailedTalents = trees.some((t) => Array.isArray(t.talents) && t.talents.length > 0);
     const treesHtml = trees.length
-      ? `<div class="cm-trees">${trees.map((t) => {
+      ? `<div class="cm-trees" id="cmTreesWrap">${trees.map((t, tIdx) => {
           const pct = Math.round(((t.points || 0) / Math.max(totalPts, 31)) * 100);
-          return `<div class="cm-tree-bar"><div class="cm-tree-head"><span>${esc(t.name)}</span><span>${t.points || 0}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, pct)}%"></div></div></div>`;
-        }).join("")}</div>`
+          const tPills = Array.isArray(t.talents) && t.talents.length
+            ? `<div class="cm-talents-list">${t.talents.map((tl, tlIdx) =>
+                `<span class="cm-talent-pill" data-tidx="${tIdx}" data-tlidx="${tlIdx}">${esc(tl.name)} <span class="cm-talent-rank">${tl.rank}</span></span>`
+              ).join("")}</div>`
+            : "";
+          return `<div class="cm-tree-bar">
+            <div class="cm-tree-head"><span>${esc(t.name)}</span><span>${t.points || 0}</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, pct)}%"></div></div>
+            ${tPills}
+          </div>`;
+        }).join("")}</div>${!hasDetailedTalents ? `<div class="cm-talent-hint">Enskilda talents (namn, rank &amp; tooltip) laddas automatiskt så fort er GitHub Action har kört första gången.</div>` : ""}`
       : `<div class="muted">Ingen talangdata.</div>`;
 
     const profs = det.professions || [];
@@ -632,6 +656,16 @@
         gearGrid.appendChild(row);
       }
     }
+
+    // Hover-tooltip för enskilda talents
+    bodyEl.querySelectorAll(".cm-talent-pill").forEach((pill) => {
+      const t = trees[Number(pill.dataset.tidx)];
+      const tl = t && t.talents && t.talents[Number(pill.dataset.tlidx)];
+      if (!tl) return;
+      pill.addEventListener("mouseenter", (e) => showTalentTooltip(e, tl, t.name));
+      pill.addEventListener("mousemove", moveItemTooltip);
+      pill.addEventListener("mouseleave", hideItemTooltip);
+    });
 
     // Klick på yrke hoppar till Crafting-fliken
     bodyEl.querySelectorAll("[data-jump-prof]").forEach((btn) => {
