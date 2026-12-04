@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const LIVE_URL = "https://bootcutter.github.io/Sticky-Fingers/nordensvaktare.json";
+  const LIVE_URL = "https://capohamilton.github.io/Nordensvaktare/nordensvaktare.json";
   const STORAGE_KEY = "nv_raid_planner_v1";
 
   const CLASS_COLORS = {
