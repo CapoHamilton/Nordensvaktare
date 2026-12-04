@@ -1,0 +1,841 @@
+(() => {
+  "use strict";
+
+  const RANK_NAMES = {
+    0: "Guild Master",
+    1: "Officer",
+    2: "Veteran",
+    3: "Raider",
+    4: "Medlem",
+  };
+
+  const CRAFT_PROFS = [
+    "Alchemy",
+    "Blacksmithing",
+    "Enchanting",
+    "Engineering",
+    "Leatherworking",
+    "Tailoring",
+    "Cooking",
+    "First Aid",
+  ];
+
+  const gvState = {
+    activeTab: "roster",
+    guildData: null,
+    members: [],
+    itemIcons: {},
+    rosterFilter: {
+      search: "",
+      only60: false,
+      active7d: false,
+      rank: "all",
+      sort: "level",
+      classes: new Set(),
+    },
+    craftFilter: {
+      search: "",
+      prof: "all",
+    },
+    recipeIndex: [], // [{ recipe, prof, makers: [{ name, className, level, skill, max }] }]
+    openCharName: null,
+  };
+
+  function app() {
+    return window.NV_APP;
+  }
+
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function classColor(cls) {
+    return (app() && app().CLASS_COLORS[cls]) || "#cbd5e1";
+  }
+
+  function formatRelativeTime(iso) {
+    if (!iso) return "Okänd";
+    const diffMs = Date.now() - new Date(iso).getTime();
+    if (Number.isNaN(diffMs) || diffMs < 0) return "Nyligen";
+    const hours = Math.floor(diffMs / 3600000);
+    if (hours < 2) return "Nyss";
+    if (hours < 24) return `${hours}h sedan`;
+    const days = Math.floor(hours / 24);
+    if (days === 1) return "Igår";
+    if (days < 30) return `${days}d sedan`;
+    const months = Math.floor(days / 30);
+    return `${months} mån sedan`;
+  }
+
+  function isActiveWithinDays(iso, days) {
+    if (!iso) return false;
+    const t = new Date(iso).getTime();
+    if (Number.isNaN(t)) return false;
+    return (Date.now() - t) <= days * 86400000;
+  }
+
+  function specSummary(m) {
+    const sp = m.details && m.details.spec;
+    if (!sp || !sp.name) return "";
+    if (Array.isArray(sp.trees) && sp.trees.length) {
+      const pts = sp.trees.map((t) => t.points || 0).join("/");
+      return `${sp.name} (${pts})`;
+    }
+    return sp.name;
+  }
+
+  function primaryProfs(m) {
+    const profs = (m.details && m.details.professions) || [];
+    return profs.filter((p) => p.type === "primary");
+  }
+
+  // === FLIKBYTARE ===
+  function switchTab(tabName, updateHash = true) {
+    const valid = ["roster", "planner", "stats", "crafting"];
+    const target = valid.includes(tabName) ? tabName : "roster";
+    gvState.activeTab = target;
+
+    document.querySelectorAll("#mainTabs .tab-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.tab === target);
+    });
+
+    valid.forEach((t) => {
+      const el = document.getElementById(`tab-${t}`);
+      if (el) el.classList.toggle("hidden", t !== target);
+    });
+
+    const plannerTools = document.getElementById("plannerTools");
+    if (plannerTools) plannerTools.classList.toggle("hidden", target !== "planner");
+
+    if (updateHash && !location.hash.startsWith("#comp=")) {
+      history.replaceState(null, "", `#${target}`);
+    }
+
+    if (target === "stats") renderStats();
+    if (target === "crafting") renderCrafting();
+    if (target === "roster") renderRosterGrid();
+  }
+
+  function updatePlannerBadge() {
+    const badge = document.getElementById("plannerTabBadge");
+    if (!badge || !app()) return;
+    const count = app().getState().signedIds.size;
+    badge.textContent = count;
+    badge.classList.toggle("hidden", count === 0);
+  }
+
+  // === INDEXERING AV DATA ===
+  function buildRecipeIndex(members) {
+    const map = new Map(); // key = prof + "::" + recipe
+    for (const m of members) {
+      const profs = (m.details && m.details.professions) || [];
+      for (const p of profs) {
+        if (!Array.isArray(p.known) || !p.known.length) continue;
+        for (const recipe of p.known) {
+          const key = `${p.name}::${recipe}`;
+          if (!map.has(key)) {
+            map.set(key, { recipe, prof: p.name, makers: [] });
+          }
+          map.get(key).makers.push({
+            name: m.name,
+            className: m.className,
+            level: m.level,
+            skill: p.skill || 0,
+            max: p.max || 300,
+          });
+        }
+      }
+    }
+    const list = Array.from(map.values());
+    for (const item of list) {
+      item.makers.sort((a, b) => (b.skill - a.skill) || (b.level - a.level) || a.name.localeCompare(b.name, "sv"));
+    }
+    list.sort((a, b) => a.recipe.localeCompare(b.recipe, "sv"));
+    gvState.recipeIndex = list;
+  }
+
+  // === FLIK 1: VISUELL SPELARVY ===
+  function renderRosterClassChips() {
+    const wrap = document.getElementById("gvClassChips");
+    if (!wrap || !app()) return;
+    wrap.innerHTML = "";
+
+    const counts = {};
+    for (const m of gvState.members) {
+      counts[m.className] = (counts[m.className] || 0) + 1;
+    }
+
+    for (const cls of app().CLASS_ORDER) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "class-chip" + (gvState.rosterFilter.classes.has(cls) ? " active" : "");
+      btn.style.setProperty("--cls-color", classColor(cls));
+      btn.innerHTML = `<span class="dot" style="background:${classColor(cls)}"></span>${cls} <span class="muted">(${counts[cls] || 0})</span>`;
+      btn.addEventListener("click", () => {
+        if (gvState.rosterFilter.classes.has(cls)) gvState.rosterFilter.classes.delete(cls);
+        else gvState.rosterFilter.classes.add(cls);
+        renderRosterClassChips();
+        renderRosterGrid();
+      });
+      wrap.appendChild(btn);
+    }
+  }
+
+  function renderRosterGrid() {
+    const grid = document.getElementById("gvRosterGrid");
+    const status = document.getElementById("gvRosterStatus");
+    if (!grid) return;
+
+    const f = gvState.rosterFilter;
+    const q = f.search.trim().toLowerCase();
+
+    let list = gvState.members.filter((m) => {
+      if (f.only60 && (Number(m.level) || 0) < 60) return false;
+      if (f.active7d && !isActiveWithinDays(m.details && m.details.lastLogin, 7)) return false;
+      if (f.rank !== "all" && String(m.rank) !== f.rank) return false;
+      if (f.classes.size > 0 && !f.classes.has(m.className)) return false;
+      if (q) {
+        const profStr = ((m.details && m.details.professions) || []).map((p) => p.name).join(" ");
+        const hay = `${m.name} ${m.surname || ""} ${m.className} ${m.race || ""} ${specSummary(m)} ${profStr}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    list.sort((a, b) => {
+      const da = a.details || {};
+      const db = b.details || {};
+      if (f.sort === "name") return a.name.localeCompare(b.name, "sv");
+      if (f.sort === "class") return a.className.localeCompare(b.className) || (b.level - a.level);
+      if (f.sort === "rank") return (a.rank - b.rank) || (b.level - a.level);
+      if (f.sort === "recent") {
+        const ta = da.lastLogin ? new Date(da.lastLogin).getTime() : 0;
+        const tb = db.lastLogin ? new Date(db.lastLogin).getTime() : 0;
+        return tb - ta;
+      }
+      if (f.sort === "hk") return (db.honorableKills || 0) - (da.honorableKills || 0);
+      if (f.sort === "quests") return (db.questsCompleted || 0) - (da.questsCompleted || 0);
+      return (b.level - a.level) || a.name.localeCompare(b.name, "sv");
+    });
+
+    if (status) {
+      status.textContent = `Visar ${list.length} av ${gvState.members.length} medlemmar`;
+    }
+
+    if (!list.length) {
+      grid.innerHTML = `<div class="gv-card" style="grid-column:1/-1;text-align:center;color:var(--muted)">Inga spelare matchade filtret.</div>`;
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const m of list) {
+      const det = m.details || {};
+      const color = classColor(m.className);
+      const avatarUrl = det.render && det.render.avatar;
+      const specTxt = specSummary(m);
+      const roleKey = app() ? app().inferRole(m.className, det.spec && det.spec.name) : "melee";
+      const roleIcon = (app() && app().ROLES[roleKey] && app().ROLES[roleKey].icon) || "";
+      const profs = primaryProfs(m);
+      const isSigned = app() && app().isSigned(m.name);
+      const rankLabel = RANK_NAMES[m.rank] || `Rank ${m.rank}`;
+
+      const card = document.createElement("article");
+      card.className = "p-card";
+      card.style.setProperty("--cls-color", color);
+
+      const avatarHtml = avatarUrl
+        ? `<img class="p-avatar" src="${esc(avatarUrl)}" alt="${esc(m.name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';" /><div class="p-avatar-fallback" style="display:none">${esc(m.name.slice(0, 2).toUpperCase())}</div>`
+        : `<div class="p-avatar-fallback">${esc(m.name.slice(0, 2).toUpperCase())}</div>`;
+
+      const profHtml = profs.length
+        ? profs.map((p) => `<span class="p-prof-tag">${esc(p.name)} <strong>${p.skill}</strong></span>`).join("")
+        : `<span class="p-prof-tag" style="opacity:0.5">Inga primära yrken</span>`;
+
+      card.innerHTML = `
+        <div class="p-card-top">
+          <div class="p-avatar-wrap">
+            ${avatarHtml}
+            <span class="p-lvl-badge ${m.level >= 60 ? "is-60" : ""}">${m.level}</span>
+          </div>
+          <div class="p-ident">
+            <div class="p-name-row">
+              <span class="p-name">${esc(m.name)}</span>
+              ${m.surname ? `<span class="p-surname">${esc(m.surname)}</span>` : ""}
+            </div>
+            <div class="p-meta-line">${esc(m.race || "")} ${esc(m.className)} ${roleIcon}</div>
+            <div class="p-spec-line">
+              <span class="p-rank-pill rank-${m.rank}">${esc(rankLabel)}</span>
+              <span>${esc(specTxt || "Ingen spec")}</span>
+            </div>
+          </div>
+        </div>
+        <div class="p-card-tags">${profHtml}</div>
+        <div class="p-card-foot">
+          <span>Aktiv: ${esc(formatRelativeTime(det.lastLogin))}</span>
+          <button type="button" class="p-sign-btn ${isSigned ? "signed" : ""}" data-sign="${esc(m.name)}">
+            ${isSigned ? "✓ Anmäld" : "+ Raid"}
+          </button>
+        </div>
+      `;
+
+      card.addEventListener("click", (e) => {
+        const signBtn = e.target.closest("[data-sign]");
+        if (signBtn && app()) {
+          e.stopPropagation();
+          const nowSigned = app().toggleSignup(m.name);
+          signBtn.classList.toggle("signed", nowSigned);
+          signBtn.textContent = nowSigned ? "✓ Anmäld" : "+ Raid";
+          updatePlannerBadge();
+          return;
+        }
+        openCharModal(m.name);
+      });
+
+      frag.appendChild(card);
+    }
+
+    grid.innerHTML = "";
+    grid.appendChild(frag);
+  }
+
+  // === KARAKTÄRS-ARMORY MODAL + WOW TOOLTIP ===
+  function showItemTooltip(e, item) {
+    const tt = document.getElementById("wowTooltip");
+    if (!tt || !item) return;
+    const tip = item.tip || {};
+    const qClass = `q-${item.quality || "COMMON"}`;
+    const lines = [];
+    lines.push(`<div class="tt-title ${qClass}">${esc(item.name)}</div>`);
+    if (tip.bind) lines.push(`<div class="tt-line">${esc(tip.bind)}</div>`);
+    if (tip.type || tip.sub) {
+      lines.push(`<div class="tt-row tt-muted"><span>${esc(tip.type || item.slot || "")}</span><span>${esc(tip.sub || "")}</span></div>`);
+    }
+    if (tip.armor) lines.push(`<div class="tt-line">${esc(tip.armor)}</div>`);
+    if (Array.isArray(tip.stats)) {
+      for (const st of tip.stats) {
+        lines.push(`<div class="${st.g ? "tt-green" : "tt-line"}">${esc(st.t)}</div>`);
+      }
+    }
+    if (Array.isArray(tip.spells)) {
+      for (const sp of tip.spells) {
+        lines.push(`<div class="tt-green">${esc(sp)}</div>`);
+      }
+    }
+    if (tip.durability) lines.push(`<div class="tt-muted">${esc(tip.durability)}</div>`);
+    if (tip.req) lines.push(`<div class="tt-line">${esc(tip.req)}</div>`);
+
+    tt.innerHTML = lines.join("");
+    tt.classList.remove("hidden");
+    moveItemTooltip(e);
+  }
+
+  function moveItemTooltip(e) {
+    const tt = document.getElementById("wowTooltip");
+    if (!tt || tt.classList.contains("hidden")) return;
+    const pad = 14;
+    let x = e.clientX + pad;
+    let y = e.clientY + pad;
+    const rect = tt.getBoundingClientRect();
+    if (x + rect.width > window.innerWidth - 8) x = e.clientX - rect.width - pad;
+    if (y + rect.height > window.innerHeight - 8) y = window.innerHeight - rect.height - 8;
+    tt.style.left = `${Math.max(8, x)}px`;
+    tt.style.top = `${Math.max(8, y)}px`;
+  }
+
+  function hideItemTooltip() {
+    const tt = document.getElementById("wowTooltip");
+    if (tt) tt.classList.add("hidden");
+  }
+
+  function openCharModal(charName) {
+    const m = gvState.members.find((x) => x.name === charName);
+    if (!m) return;
+    gvState.openCharName = charName;
+
+    const det = m.details || {};
+    const color = classColor(m.className);
+    const titleEl = document.getElementById("cmTitle");
+    const subEl = document.getElementById("cmSubtitle");
+    const bodyEl = document.getElementById("cmBody");
+    const signBtn = document.getElementById("cmToggleSignup");
+
+    titleEl.innerHTML = `<span style="color:${color}">${esc(m.name)}</span> ${m.surname ? `<span class="muted" style="font-weight:400">${esc(m.surname)}</span>` : ""}`;
+    subEl.textContent = `Level ${m.level} ${m.race || ""} ${m.className} • ${RANK_NAMES[m.rank] || "Medlem"}${det.spec && det.spec.name ? " • " + det.spec.name : ""}`;
+
+    const syncBtn = () => {
+      const signed = app() && app().isSigned(m.name);
+      signBtn.textContent = signed ? "✓ Anmäld i Raid Planner" : "+ Anmäl till Raid Planner";
+      signBtn.className = signed ? "btn btn-xs btn-secondary" : "btn btn-xs btn-primary";
+    };
+    syncBtn();
+    signBtn.onclick = () => {
+      if (!app()) return;
+      app().toggleSignup(m.name);
+      syncBtn();
+      updatePlannerBadge();
+      renderRosterGrid();
+    };
+
+    const renderUrl = (det.render && (det.render.main || det.render.avatar)) || "";
+    const renderHtml = renderUrl
+      ? `<img class="cm-render-img" src="${esc(renderUrl)}" alt="${esc(m.name)}" />`
+      : `<div class="p-avatar-fallback" style="width:96px;height:96px;font-size:34px;--cls-color:${color}">${esc(m.name.slice(0, 2).toUpperCase())}</div>`;
+
+    const eq = det.equipment || [];
+    const gearHtml = eq.length
+      ? `<div class="cm-gear-grid" id="cmGearGrid"></div>`
+      : `<div class="muted">Ingen utrustningsdata tillgänglig ännu.</div>`;
+
+    const st = det.stats || {};
+    const attr = st.attributes || {};
+    const statBoxes = [
+      ["Hälsa", st.health],
+      [st.powerType || "Mana", st.power],
+      ["Stamina", attr.stamina && attr.stamina[1]],
+      ["Strength", attr.strength && attr.strength[1]],
+      ["Agility", attr.agility && attr.agility[1]],
+      ["Intellect", attr.intellect && attr.intellect[1]],
+      ["Spirit", attr.spirit && attr.spirit[1]],
+      ["Armor", attr.armor && attr.armor[1]],
+      ["Attack Power", st.attackPower],
+      ["Spell Power", st.spellPower],
+      ["Healing", st.spell && st.spell.healing],
+      ["Crit %", st.crit != null ? `${st.crit}%` : null],
+    ].filter(([, v]) => v != null && v !== 0 && v !== "0%");
+
+    const statsHtml = statBoxes.length
+      ? `<div class="cm-stats-grid">${statBoxes.map(([k, v]) => `<div class="cm-stat-box"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join("")}</div>`
+      : `<div class="muted">Inga stats inlästa.</div>`;
+
+    const trees = (det.spec && det.spec.trees) || [];
+    const totalPts = trees.reduce((acc, t) => acc + (t.points || 0), 0) || 1;
+    const treesHtml = trees.length
+      ? `<div class="cm-trees">${trees.map((t) => {
+          const pct = Math.round(((t.points || 0) / Math.max(totalPts, 31)) * 100);
+          return `<div class="cm-tree-bar"><div class="cm-tree-head"><span>${esc(t.name)}</span><span>${t.points || 0}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, pct)}%"></div></div></div>`;
+        }).join("")}</div>`
+      : `<div class="muted">Ingen talangdata.</div>`;
+
+    const profs = det.professions || [];
+    const profsHtml = profs.length
+      ? `<div class="cm-profs-list">${profs.map((p) => {
+          const pct = Math.min(100, Math.round(((p.skill || 0) / (p.max || 300)) * 100));
+          const recCount = (p.known && p.known.length) || p.recipes || 0;
+          return `<div class="cm-prof-row">
+            <div class="cm-prof-head"><strong>${esc(p.name)}</strong><span>${p.skill || 0} / ${p.max || 300}</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+            ${recCount ? `<button type="button" class="cm-prof-link" data-jump-prof="${esc(p.name)}">${recCount} kända recept →</button>` : ""}
+          </div>`;
+        }).join("")}</div>`
+      : `<div class="muted">Inga yrken registrerade.</div>`;
+
+    bodyEl.innerHTML = `
+      <div class="cm-left">
+        <div class="cm-render-stage">${renderHtml}</div>
+        <div class="cm-quick-facts">
+          <div><span class="cm-fact-label">Senast aktiv</span><span class="cm-fact-val">${esc(formatRelativeTime(det.lastLogin))}</span></div>
+          <div><span class="cm-fact-label">Honorable Kills</span><span class="cm-fact-val">${det.honorableKills || 0}</span></div>
+          <div><span class="cm-fact-label">Quests klara</span><span class="cm-fact-val">${det.questsCompleted || 0}</span></div>
+          <div><span class="cm-fact-label">Utrustning</span><span class="cm-fact-val">${eq.length} slots</span></div>
+        </div>
+      </div>
+      <div class="cm-right">
+        <div class="cm-section"><h4>🛡️ Utrustning (${eq.length})</h4>${gearHtml}</div>
+        <div class="cm-section"><h4>📊 Stats</h4>${statsHtml}</div>
+        <div class="cm-section"><h4>✨ Talanger</h4>${treesHtml}</div>
+        <div class="cm-section"><h4>🔨 Yrken</h4>${profsHtml}</div>
+      </div>
+    `;
+
+    // Fyll gear-rutor med ikoner & hover-tooltip
+    const gearGrid = document.getElementById("cmGearGrid");
+    if (gearGrid) {
+      for (const item of eq) {
+        const row = document.createElement("div");
+        row.className = "cm-gear-item";
+        const iconUrl = gvState.itemIcons[String(item.id)] || "";
+        const qCls = `q-${item.quality || "COMMON"}`;
+        row.innerHTML = `
+          ${iconUrl ? `<img class="cm-gear-icon ${qCls}" src="${esc(iconUrl)}" alt="" loading="lazy" />` : `<div class="cm-gear-icon ${qCls}"></div>`}
+          <div class="cm-gear-text">
+            <div class="cm-gear-name ${qCls}">${esc(item.name)}</div>
+            <div class="cm-gear-slot">${esc(item.slot || "")}</div>
+          </div>
+        `;
+        row.addEventListener("mouseenter", (e) => showItemTooltip(e, item));
+        row.addEventListener("mousemove", moveItemTooltip);
+        row.addEventListener("mouseleave", hideItemTooltip);
+        gearGrid.appendChild(row);
+      }
+    }
+
+    // Klick på yrke hoppar till Crafting-fliken
+    bodyEl.querySelectorAll("[data-jump-prof]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("charModal").classList.add("hidden");
+        hideItemTooltip();
+        gvState.craftFilter.prof = btn.dataset.jumpProf;
+        gvState.craftFilter.search = "";
+        const inp = document.getElementById("gvCraftSearch");
+        if (inp) inp.value = "";
+        switchTab("crafting");
+      });
+    });
+
+    document.getElementById("charModal").classList.remove("hidden");
+  }
+
+  // === FLIK 3: STATISTIK & TOPPLISTOR ===
+  function renderStats() {
+    const ms = gvState.members;
+    if (!ms.length) return;
+
+    const total = ms.length;
+    const lv60 = ms.filter((m) => m.level >= 60).length;
+    const avgLvl = (ms.reduce((s, m) => s + (m.level || 1), 0) / total).toFixed(1);
+    const active7d = ms.filter((m) => isActiveWithinDays(m.details && m.details.lastLogin, 7)).length;
+    const totalHk = ms.reduce((s, m) => s + ((m.details && m.details.honorableKills) || 0), 0);
+    const totalQuests = ms.reduce((s, m) => s + ((m.details && m.details.questsCompleted) || 0), 0);
+
+    document.getElementById("gvStatsKpis").innerHTML = [
+      ["Medlemmar", total, "Nordens Väktare (Horde)"],
+      ["Level 60", lv60, `${Math.round((lv60 / total) * 100)}% av guilden`],
+      ["Snittlevel", avgLvl, "Alla karaktärer"],
+      ["Aktiva (7 dagar)", active7d, `${Math.round((active7d / total) * 100)}% online nyligen`],
+      ["Honorable Kills", totalHk.toLocaleString("sv-SE"), "Totalt i guilden"],
+      ["Klara Quests", totalQuests.toLocaleString("sv-SE"), "Totalt i guilden"],
+    ].map(([label, val, sub]) => `
+      <div class="kpi-card">
+        <div class="kpi-label">${esc(label)}</div>
+        <div class="kpi-value">${esc(val)}</div>
+        <div class="kpi-sub">${esc(sub)}</div>
+      </div>
+    `).join("");
+
+    // Race to 60
+    const brackets = [
+      { label: "Level 60", min: 60, max: 60 },
+      { label: "Level 50–59", min: 50, max: 59 },
+      { label: "Level 40–49", min: 40, max: 49 },
+      { label: "Level 30–39", min: 30, max: 39 },
+      { label: "Level 20–29", min: 20, max: 29 },
+      { label: "Level 1–19", min: 1, max: 19 },
+    ];
+    const bCounts = brackets.map((b) => ({
+      ...b,
+      count: ms.filter((m) => m.level >= b.min && m.level <= b.max).length,
+    }));
+    const maxB = Math.max(1, ...bCounts.map((b) => b.count));
+    document.getElementById("gvLevelLadder").innerHTML = bCounts.map((b) => `
+      <div class="stat-bar-row">
+        <strong>${b.label}</strong>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.round((b.count / maxB) * 100)}%"></div></div>
+        <span class="stat-bar-num">${b.count} (${Math.round((b.count / total) * 100)}%)</span>
+      </div>
+    `).join("");
+
+    // Klassfördelning
+    const clsOrder = app() ? app().CLASS_ORDER : [];
+    const clsData = clsOrder.map((cls) => {
+      const all = ms.filter((m) => m.className === cls);
+      return { cls, count: all.length, lv60: all.filter((m) => m.level >= 60).length };
+    }).sort((a, b) => b.count - a.count);
+
+    document.getElementById("gvClassStack").innerHTML = clsData
+      .filter((c) => c.count > 0)
+      .map((c) => `<div style="width:${(c.count / total) * 100}%;background:${classColor(c.cls)}" title="${c.cls}: ${c.count}"></div>`)
+      .join("");
+
+    document.getElementById("gvClassLegend").innerHTML = clsData.map((c) => `
+      <div class="class-legend-item" style="--cls-color:${classColor(c.cls)}">
+        <span style="color:${classColor(c.cls)};font-weight:700">${c.cls}</span>
+        <span><strong>${c.count}</strong> <span class="muted">(${c.lv60}×60)</span></span>
+      </div>
+    `).join("");
+
+    // Roller
+    const roles = ["tank", "healer", "melee", "ranged"];
+    const roleCounts = roles.map((rk) => {
+      const all = ms.filter((m) => app().inferRole(m.className, m.details && m.details.spec && m.details.spec.name) === rk);
+      return {
+        rk,
+        label: `${app().ROLES[rk].icon} ${app().ROLES[rk].label}`,
+        count: all.length,
+        lv60: all.filter((m) => m.level >= 60).length,
+      };
+    });
+    const maxR = Math.max(1, ...roleCounts.map((r) => r.count));
+    document.getElementById("gvRoleSplit").innerHTML = roleCounts.map((r) => `
+      <div class="stat-bar-row">
+        <span>${r.label}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.round((r.count / maxR) * 100)}%"></div></div>
+        <span class="stat-bar-num">${r.count} (${r.lv60}×60)</span>
+      </div>
+    `).join("");
+
+    // Raser
+    const raceMap = {};
+    for (const m of ms) {
+      const r = m.race || "Okänd";
+      raceMap[r] = (raceMap[r] || 0) + 1;
+    }
+    const raceArr = Object.entries(raceMap).sort((a, b) => b[1] - a[1]);
+    const maxRace = Math.max(1, ...raceArr.map((x) => x[1]));
+    document.getElementById("gvRaceBars").innerHTML = raceArr.map(([race, cnt]) => `
+      <div class="stat-bar-row">
+        <span>${esc(race)}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.round((cnt / maxRace) * 100)}%"></div></div>
+        <span class="stat-bar-num">${cnt} (${Math.round((cnt / total) * 100)}%)</span>
+      </div>
+    `).join("");
+
+    // Topplistor
+    const boards = [
+      { title: "⚔️ Flest Honorable Kills", get: (m) => (m.details && m.details.honorableKills) || 0, fmt: (v) => v.toLocaleString("sv-SE") },
+      { title: "📜 Flest Quests", get: (m) => (m.details && m.details.questsCompleted) || 0, fmt: (v) => v.toLocaleString("sv-SE") },
+      { title: "❤️ Högst HP", get: (m) => (m.details && m.details.stats && m.details.stats.health) || 0, fmt: (v) => `${v.toLocaleString("sv-SE")} HP` },
+      { title: "✨ Högst Spell Power", get: (m) => (m.details && m.details.stats && m.details.stats.spellPower) || 0, fmt: (v) => `${v} SP` },
+      { title: "💪 Högst Attack Power", get: (m) => (m.details && m.details.stats && m.details.stats.attackPower) || 0, fmt: (v) => `${v} AP` },
+      {
+        title: "📖 Flest kända recept",
+        get: (m) => ((m.details && m.details.professions) || []).reduce((s, p) => s + ((p.known && p.known.length) || p.recipes || 0), 0),
+        fmt: (v) => `${v} st`,
+      },
+    ];
+
+    const lbWrap = document.getElementById("gvLeaderboards");
+    lbWrap.innerHTML = "";
+    for (const b of boards) {
+      const top5 = ms
+        .map((m) => ({ m, val: b.get(m) }))
+        .filter((x) => x.val > 0)
+        .sort((a, b2) => b2.val - a.val)
+        .slice(0, 5);
+
+      const card = document.createElement("div");
+      card.className = "gv-card";
+      card.innerHTML = `<h3>${b.title}</h3>`;
+      if (!top5.length) {
+        card.innerHTML += `<div class="muted">Ingen data än.</div>`;
+      } else {
+        top5.forEach((entry, idx) => {
+          const row = document.createElement("div");
+          row.className = "lb-row";
+          row.innerHTML = `
+            <div class="lb-left">
+              <span class="lb-rank">#${idx + 1}</span>
+              <span style="color:${classColor(entry.m.className)};font-weight:700">${esc(entry.m.name)}</span>
+              <span class="muted">Lv ${entry.m.level}</span>
+            </div>
+            <span class="lb-val">${esc(b.fmt(entry.val))}</span>
+          `;
+          row.addEventListener("click", () => openCharModal(entry.m.name));
+          card.appendChild(row);
+        });
+      }
+      lbWrap.appendChild(card);
+    }
+  }
+
+  // === FLIK 4: CRAFTING ===
+  function renderProfChips() {
+    const wrap = document.getElementById("gvProfChips");
+    if (!wrap) return;
+    const allProfs = ["all", ...CRAFT_PROFS];
+    wrap.innerHTML = "";
+    for (const prof of allProfs) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "prof-chip" + (gvState.craftFilter.prof === prof ? " active" : "");
+      btn.textContent = prof === "all" ? "Alla yrken" : prof;
+      btn.addEventListener("click", () => {
+        gvState.craftFilter.prof = prof;
+        renderProfChips();
+        renderCrafting();
+      });
+      wrap.appendChild(btn);
+    }
+  }
+
+  function renderCrafting() {
+    renderProfChips();
+    const wrap = document.getElementById("gvCraftResults");
+    const status = document.getElementById("gvCraftStatus");
+    if (!wrap) return;
+
+    const q = gvState.craftFilter.search.trim().toLowerCase();
+    const profFilter = gvState.craftFilter.prof;
+
+    // Om användaren söker på receptnamn -> visa matchande recept & vilka som kan crafta dem
+    if (q.length >= 2) {
+      const matches = gvState.recipeIndex.filter((r) => {
+        if (profFilter !== "all" && r.prof !== profFilter) return false;
+        return r.recipe.toLowerCase().includes(q) || r.prof.toLowerCase().includes(q);
+      });
+      const shown = matches.slice(0, 80);
+      status.textContent = `Hittade ${matches.length} recept${matches.length > 80 ? " (visar första 80)" : ""}`;
+
+      if (!shown.length) {
+        wrap.innerHTML = `<div class="gv-card" style="grid-column:1/-1;text-align:center;color:var(--muted)">Inga recept matchade "${esc(q)}".</div>`;
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      for (const item of shown) {
+        const card = document.createElement("div");
+        card.className = "recipe-card";
+        card.innerHTML = `
+          <div class="recipe-card-head">
+            <span class="recipe-title">${esc(item.recipe)}</span>
+            <span class="recipe-prof">${esc(item.prof)} • ${item.makers.length} st</span>
+          </div>
+          <div class="recipe-makers"></div>
+        `;
+        const makersEl = card.querySelector(".recipe-makers");
+        for (const mk of item.makers) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "maker-pill";
+          b.style.setProperty("--cls-color", classColor(mk.className));
+          b.textContent = `${mk.name} (${mk.skill})`;
+          b.addEventListener("click", () => openCharModal(mk.name));
+          makersEl.appendChild(b);
+        }
+        frag.appendChild(card);
+      }
+      wrap.innerHTML = "";
+      wrap.appendChild(frag);
+      return;
+    }
+
+    // Annars: visa guildens crafters för valt yrke (eller topp-crafters totalt)
+    const crafters = [];
+    for (const m of gvState.members) {
+      const profs = (m.details && m.details.professions) || [];
+      for (const p of profs) {
+        if (!CRAFT_PROFS.includes(p.name)) continue;
+        if (profFilter !== "all" && p.name !== profFilter) continue;
+        if ((p.skill || 0) <= 0) continue;
+        crafters.push({ member: m, prof: p });
+      }
+    }
+    crafters.sort((a, b) => (b.prof.skill - a.prof.skill) || ((b.prof.known || []).length - (a.prof.known || []).length));
+    const shown = crafters.slice(0, 90);
+    status.textContent = `${crafters.length} crafters • ${gvState.recipeIndex.length} unika recept indexerade — skriv i sökfältet för att hitta ett recept!`;
+
+    const frag = document.createDocumentFragment();
+    for (const { member: m, prof: p } of shown) {
+      const card = document.createElement("div");
+      card.className = "crafter-card";
+      const known = p.known || [];
+      const preview = known.slice(-6).reverse();
+      card.innerHTML = `
+        <div class="recipe-card-head">
+          <button type="button" class="maker-pill" style="--cls-color:${classColor(m.className)};padding:2px 8px">${esc(m.name)} (Lv ${m.level})</button>
+          <span class="recipe-prof"><strong>${esc(p.name)}</strong> ${p.skill}/${p.max || 300} • ${known.length} recept</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.round((p.skill / (p.max || 300)) * 100))}%"></div></div>
+        ${preview.length ? `<div class="crafter-recipes-preview">${preview.map((r) => `<span class="mini-recipe-tag">${esc(r)}</span>`).join("")}</div>` : ""}
+      `;
+      card.querySelector(".maker-pill").addEventListener("click", () => openCharModal(m.name));
+      frag.appendChild(card);
+    }
+    wrap.innerHTML = "";
+    wrap.appendChild(frag);
+  }
+
+  // === EVENT-BINDNINGAR ===
+  function bindGuildEvents() {
+    document.querySelectorAll("#mainTabs .tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById("gvSearch")?.addEventListener("input", (e) => {
+      gvState.rosterFilter.search = e.target.value;
+      renderRosterGrid();
+    });
+    document.getElementById("gvOnly60")?.addEventListener("change", (e) => {
+      gvState.rosterFilter.only60 = e.target.checked;
+      renderRosterGrid();
+    });
+    document.getElementById("gvActive7d")?.addEventListener("change", (e) => {
+      gvState.rosterFilter.active7d = e.target.checked;
+      renderRosterGrid();
+    });
+    document.getElementById("gvRankFilter")?.addEventListener("change", (e) => {
+      gvState.rosterFilter.rank = e.target.value;
+      renderRosterGrid();
+    });
+    document.getElementById("gvSort")?.addEventListener("change", (e) => {
+      gvState.rosterFilter.sort = e.target.value;
+      renderRosterGrid();
+    });
+
+    document.getElementById("gvCraftSearch")?.addEventListener("input", (e) => {
+      gvState.craftFilter.search = e.target.value;
+      renderCrafting();
+    });
+
+    // Stäng karaktärsmodal vid klick utanför eller Escape
+    const cm = document.getElementById("charModal");
+    if (cm) {
+      cm.addEventListener("click", (e) => {
+        if (e.target === cm) {
+          cm.classList.add("hidden");
+          hideItemTooltip();
+        }
+      });
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        document.getElementById("charModal")?.classList.add("hidden");
+        hideItemTooltip();
+      }
+    });
+
+    window.addEventListener("nv:signups-changed", () => {
+      updatePlannerBadge();
+      if (gvState.activeTab === "roster") renderRosterGrid();
+    });
+
+    window.addEventListener("nv:data-ready", (e) => {
+      const data = e.detail && e.detail.guildData;
+      if (!data) return;
+      gvState.guildData = data;
+      gvState.members = Array.isArray(data.members) ? data.members : [];
+      gvState.itemIcons = (data.catalog && data.catalog.items) || {};
+      buildRecipeIndex(gvState.members);
+      renderRosterClassChips();
+      updatePlannerBadge();
+      renderRosterGrid();
+      if (gvState.activeTab === "stats") renderStats();
+      if (gvState.activeTab === "crafting") renderCrafting();
+    });
+  }
+
+  bindGuildEvents();
+
+  // Om data redan hann laddas innan guild-views.js kördes
+  if (app() && app().getState().rawGuildData) {
+    const data = app().getState().rawGuildData;
+    gvState.guildData = data;
+    gvState.members = Array.isArray(data.members) ? data.members : [];
+    gvState.itemIcons = (data.catalog && data.catalog.items) || {};
+    buildRecipeIndex(gvState.members);
+    renderRosterClassChips();
+    updatePlannerBadge();
+  }
+
+  // Välj startflik baserat på URL-hash (#comp= -> Raid Planner, annars #stats/#crafting/#planner eller default #roster)
+  if (location.hash.startsWith("#comp=")) {
+    switchTab("planner", false);
+  } else if (location.hash === "#planner" || location.hash === "#stats" || location.hash === "#crafting" || location.hash === "#roster") {
+    switchTab(location.hash.slice(1), false);
+  } else {
+    switchTab("roster", false);
+  }
+})();
