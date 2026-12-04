@@ -319,66 +319,246 @@
     renderHomeHeroes(false);
   }
 
-  let homeHeroSeed = 0;
+  // Hjälpfunktioner för "Först till 60" & Hjälte-utmärkelser
+  function getDing60List(members) {
+    const res = [];
+    for (const m of members) {
+      if ((Number(m.level) || 0) < 60) continue;
+      const list = (m.details && m.details.achievements && m.details.achievements.list) || [];
+      const targetName = `Master ${m.className}`;
+      const ach = list.find((a) => a.name === targetName) || list.find((a) => a.name === "Level 60");
+      if (ach && ach.date) {
+        res.push({ member: m, date: ach.date, ts: new Date(ach.date).getTime() });
+      }
+    }
+    res.sort((a, b) => a.ts - b.ts);
+    const seenClass = new Set();
+    return res.map((entry, idx) => {
+      const classFirst = !seenClass.has(entry.member.className);
+      seenClass.add(entry.member.className);
+      return { ...entry, pos: idx + 1, classFirst };
+    });
+  }
+
+  function formatShortSvDate(iso) {
+    if (!iso) return "";
+    return new Date(iso).toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
+  }
+
+  function buildHeroAwardsPool(members) {
+    const withRender = members.filter((m) => m.details && m.details.render && m.details.render.main);
+    if (!withRender.length) return [];
+
+    const awards = [];
+    const usedNames = new Set();
+    const addAward = (m, title, detail) => {
+      if (!m || usedNames.has(m.name)) return;
+      if (!(m.details && m.details.render && m.details.render.main)) return;
+      usedNames.add(m.name);
+      awards.push({ member: m, title, detail });
+    };
+
+    // 1. Först till 60 — Topp 5
+    const ding60 = getDing60List(withRender);
+    const medals = ["🥇", "🥈", "🥉", "⚡", "⚡"];
+    ding60.slice(0, 5).forEach((e, i) => {
+      const label = i === 0 ? `${medals[0]} Först till 60!` : `${medals[i]} #${e.pos} till 60`;
+      addAward(e.member, label, `Dingade ${formatShortSvDate(e.date)}`);
+    });
+
+    // 2. Bäst gear (flest Epics + Rares) — Topp 3
+    const byGear = [...withRender]
+      .map((m) => {
+        const eq = (m.details && m.details.equipment) || [];
+        const epics = eq.filter((x) => x.quality === "EPIC" || x.quality === "LEGENDARY").length;
+        const rares = eq.filter((x) => x.quality === "RARE").length;
+        return { m, epics, rares, score: epics * 10 + rares };
+      })
+      .filter((x) => x.score >= 8)
+      .sort((a, b) => b.score - a.score);
+    byGear.slice(0, 4).forEach((x, idx) => {
+      addAward(x.m, idx === 0 ? "💎 Bäst gear" : "💎 Topp-gear", `${x.epics} Epic, ${x.rares} Rare`);
+    });
+
+    // 3. Högst aktivitet senaste 14 dagarna (flest nya achievements på 14d)
+    const cutoff14 = Date.now() - 14 * 86400000;
+    const byAct14 = [...withRender]
+      .map((m) => {
+        const list = (m.details && m.details.achievements && m.details.achievements.list) || [];
+        const recent = list.filter((a) => a.date && new Date(a.date).getTime() >= cutoff14).length;
+        return { m, recent };
+      })
+      .filter((x) => x.recent >= 3)
+      .sort((a, b) => b.recent - a.recent);
+    byAct14.slice(0, 4).forEach((x) => {
+      addAward(x.m, "🔥 Aktivast (14d)", `${x.recent} nya framsteg`);
+    });
+
+    // 4. Flest klara quests
+    const byQuests = [...withRender]
+      .map((m) => ({ m, val: (m.details && m.details.questsCompleted) || 0 }))
+      .filter((x) => x.val > 0)
+      .sort((a, b) => b.val - a.val);
+    byQuests.slice(0, 3).forEach((x, idx) => {
+      addAward(x.m, idx === 0 ? "📜 Quest-kung" : "📜 Flest quests", `${x.val.toLocaleString("sv-SE")} klara`);
+    });
+
+    // 5. Flest kända recept
+    const byRecipes = [...withRender]
+      .map((m) => ({ m, val: recipeCountFor(m) }))
+      .filter((x) => x.val >= 50)
+      .sort((a, b) => b.val - a.val);
+    byRecipes.slice(0, 3).forEach((x, idx) => {
+      addAward(x.m, idx === 0 ? "📖 Mäster-crafter" : "📖 Flest recept", `${x.val} kända recept`);
+    });
+
+    // 6. Flest Honorable Kills
+    const byHk = [...withRender]
+      .map((m) => ({ m, val: (m.details && m.details.honorableKills) || 0 }))
+      .filter((x) => x.val >= 10)
+      .sort((a, b) => b.val - a.val);
+    byHk.slice(0, 3).forEach((x, idx) => {
+      addAward(x.m, idx === 0 ? "⚔️ PvP-veteran" : "⚔️ Flest HKs", `${x.val.toLocaleString("sv-SE")} Honorable Kills`);
+    });
+
+    // 7. Högst HP, Spell Power, Attack Power
+    const byHp = [...withRender].sort((a, b) => ((b.details.stats && b.details.stats.health) || 0) - ((a.details.stats && a.details.stats.health) || 0));
+    if (byHp[0] && byHp[0].details.stats && byHp[0].details.stats.health) {
+      addAward(byHp[0], "❤️ Högst HP", `${byHp[0].details.stats.health.toLocaleString("sv-SE")} HP`);
+    }
+    const bySp = [...withRender].sort((a, b) => ((b.details.stats && b.details.stats.spellPower) || 0) - ((a.details.stats && a.details.stats.spellPower) || 0));
+    if (bySp[0] && bySp[0].details.stats && bySp[0].details.stats.spellPower) {
+      addAward(bySp[0], "✨ Högst Spell Power", `${bySp[0].details.stats.spellPower} SP`);
+    }
+    const byAp = [...withRender].sort((a, b) => ((b.details.stats && b.details.stats.attackPower) || 0) - ((a.details.stats && a.details.stats.attackPower) || 0));
+    if (byAp[0] && byAp[0].details.stats && byAp[0].details.stats.attackPower) {
+      addAward(byAp[0], "💪 Högst Attack Power", `${byAp[0].details.stats.attackPower} AP`);
+    }
+
+    // 8. Flest Achievements
+    const byAch = [...withRender]
+      .map((m) => ({ m, val: (m.details && m.details.achievements && m.details.achievements.total) || 0 }))
+      .filter((x) => x.val > 0)
+      .sort((a, b) => b.val - a.val);
+    if (byAch[0]) addAward(byAch[0].m, "🏅 Achievement-jägare", `${byAch[0].val} achievements`);
+
+    // 9. Roliga bonusutmärkelser från in-game statistics
+    const statVal = (m, key) => ((m.details && m.details.statistics && m.details.statistics.values && m.details.statistics.values[key]) || 0);
+    const byCamped = [...withRender].sort((a, b) => statVal(b, "Times camped") - statVal(a, "Times camped"));
+    if (byCamped[0] && statVal(byCamped[0], "Times camped") > 0) {
+      addAward(byCamped[0], "💀 Mest campad", `${statVal(byCamped[0], "Times camped")} gånger`);
+    }
+    const byPots = [...withRender].sort((a, b) => statVal(b, "Health potions consumed") - statVal(a, "Health potions consumed"));
+    if (byPots[0] && statVal(byPots[0], "Health potions consumed") > 0) {
+      addAward(byPots[0], "🧪 Potion-älskare", `${statVal(byPots[0], "Health potions consumed")} Health Pots`);
+    }
+
+    // 10. Först till 60 i sin klass (för kvarvarande klasser)
+    for (const e of ding60) {
+      if (e.classFirst) {
+        addAward(e.member, `👑 Första 60 ${e.member.className}`, `Dingade ${formatShortSvDate(e.date)}`);
+      }
+    }
+
+    return awards;
+  }
+
+  let heroAwardsPool = [];
+  let heroPageIdx = 0;
+  let heroRotateTimer = null;
+  let heroHoverPaused = false;
+  const HEROES_PER_PAGE = 6;
+
+  function startHeroAutoRotate() {
+    if (heroRotateTimer) clearInterval(heroRotateTimer);
+    heroRotateTimer = setInterval(() => {
+      if (gvState.activeTab !== "home" || heroHoverPaused || heroAwardsPool.length <= HEROES_PER_PAGE) return;
+      const modalOpen = !document.getElementById("charModal")?.classList.contains("hidden")
+        || !document.getElementById("homeEditModal")?.classList.contains("hidden");
+      if (modalOpen) return;
+      stepHomeHeroes(1);
+    }, 9000);
+  }
+
+  function stepHomeHeroes(delta) {
+    if (!heroAwardsPool.length) return;
+    const totalPages = Math.max(1, Math.ceil(heroAwardsPool.length / HEROES_PER_PAGE));
+    heroPageIdx = (heroPageIdx + delta + totalPages) % totalPages;
+    renderHomeHeroesPage(true);
+  }
+
   function renderHomeHeroes(shuffle = false) {
+    if (!heroAwardsPool.length || shuffle) {
+      heroAwardsPool = buildHeroAwardsPool(gvState.members);
+      heroPageIdx = 0;
+      if (shuffle) {
+        for (let i = heroAwardsPool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [heroAwardsPool[i], heroAwardsPool[j]] = [heroAwardsPool[j], heroAwardsPool[i]];
+        }
+      }
+    }
+    renderHomeHeroesPage(false);
+    startHeroAutoRotate();
+  }
+
+  function renderHomeHeroesPage(animate = false) {
     const strip = document.getElementById("homeHeroesStrip");
+    const pageInfo = document.getElementById("heroPageInfo");
     if (!strip) return;
-    const withRender = gvState.members.filter((m) => m.details && m.details.render && m.details.render.main);
-    if (!withRender.length) {
+    if (!heroAwardsPool.length) {
       strip.innerHTML = `<div class="muted" style="grid-column:1/-1">Laddar hjältar…</div>`;
       return;
     }
 
-    // Prioritera Lv 60 (och högst level) så spotlighten visar era starkaste karaktärer
-    const pool = withRender.filter((m) => (Number(m.level) || 0) >= 55);
-    const source = pool.length >= 6 ? [...pool] : [...withRender].sort((a, b) => (b.level - a.level));
-    if (shuffle) {
-      homeHeroSeed++;
-      for (let i = source.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [source[i], source[j]] = [source[j], source[i]];
+    const totalPages = Math.max(1, Math.ceil(heroAwardsPool.length / HEROES_PER_PAGE));
+    const start = heroPageIdx * HEROES_PER_PAGE;
+    let slice = heroAwardsPool.slice(start, start + HEROES_PER_PAGE);
+    if (slice.length < HEROES_PER_PAGE && heroAwardsPool.length >= HEROES_PER_PAGE) {
+      slice = [...slice, ...heroAwardsPool.slice(0, HEROES_PER_PAGE - slice.length)];
+    }
+
+    if (pageInfo) {
+      pageInfo.textContent = `${heroPageIdx + 1} / ${totalPages} • ${heroAwardsPool.length} utmärkelser`;
+    }
+
+    const draw = () => {
+      strip.innerHTML = "";
+      for (const item of slice) {
+        const m = item.member;
+        const det = m.details || {};
+        const color = classColor(m.className);
+        const crop = buildCropStyle(det.render.box, 4 / 5);
+        const specName = det.spec && det.spec.name ? det.spec.name : m.className;
+        const card = document.createElement("article");
+        card.className = "hero-mini-card";
+        card.style.setProperty("--cls-color", color);
+        card.innerHTML = `
+          <div class="hero-mini-art">
+            <span class="p-card-floor" aria-hidden="true"></span>
+            <img class="p-card-figure" src="${esc(det.render.main)}" alt="${esc(m.name)}" style="${crop}" loading="lazy" decoding="async" />
+            <span class="p-lvl-badge ${m.level >= 60 ? "is-60" : ""}"><b>${m.level}</b><span>LVL</span></span>
+            <div class="hero-award-badge">
+              <span class="hero-award-title">${esc(item.title)}</span>
+              <span class="hero-award-detail">${esc(item.detail)}</span>
+            </div>
+          </div>
+          <div class="hero-mini-foot">
+            <div class="hero-mini-name">${esc(m.name)}</div>
+            <div class="hero-mini-sub">${esc(specName)} ${esc(m.className)}</div>
+          </div>
+        `;
+        card.addEventListener("click", () => openCharModal(m.name));
+        strip.appendChild(card);
       }
+      strip.classList.remove("is-fading");
+    };
+
+    if (animate) {
+      strip.classList.add("is-fading");
+      setTimeout(draw, 180);
     } else {
-      source.sort((a, b) => (b.level - a.level) || ((a.rank ?? 9) - (b.rank ?? 9)) || a.name.localeCompare(b.name, "sv"));
-    }
-
-    // Sprid klasser så vi får en färgglad rad
-    const picked = [];
-    const seenCls = new Set();
-    for (const m of source) {
-      if (picked.length >= 6) break;
-      if (!seenCls.has(m.className)) {
-        picked.push(m);
-        seenCls.add(m.className);
-      }
-    }
-    for (const m of source) {
-      if (picked.length >= 6) break;
-      if (!picked.includes(m)) picked.push(m);
-    }
-
-    strip.innerHTML = "";
-    for (const m of picked) {
-      const det = m.details || {};
-      const color = classColor(m.className);
-      const crop = buildCropStyle(det.render.box, 4 / 5);
-      const specName = det.spec && det.spec.name ? det.spec.name : m.className;
-      const card = document.createElement("article");
-      card.className = "hero-mini-card";
-      card.style.setProperty("--cls-color", color);
-      card.innerHTML = `
-        <div class="hero-mini-art">
-          <span class="p-card-floor" aria-hidden="true"></span>
-          <img class="p-card-figure" src="${esc(det.render.main)}" alt="${esc(m.name)}" style="${crop}" loading="lazy" decoding="async" />
-          <span class="p-lvl-badge ${m.level >= 60 ? "is-60" : ""}"><b>${m.level}</b><span>LVL</span></span>
-        </div>
-        <div class="hero-mini-foot">
-          <div class="hero-mini-name">${esc(m.name)}</div>
-          <div class="hero-mini-sub">${esc(specName)} ${esc(m.className)}</div>
-        </div>
-      `;
-      card.addEventListener("click", () => openCharModal(m.name));
-      strip.appendChild(card);
+      draw();
     }
   }
 
@@ -1074,6 +1254,36 @@
       </div>
     `).join("");
 
+    // Först till 60 — Hall of Fame
+    const f60El = document.getElementById("gvFirst60");
+    if (f60El) {
+      const ding60 = getDing60List(ms);
+      if (!ding60.length) {
+        f60El.innerHTML = `<div class="muted">Ingen tidsstämplad Level 60-data ännu.</div>`;
+      } else {
+        const grid = document.createElement("div");
+        grid.className = "first60-grid";
+        for (const e of ding60) {
+          const medal = e.pos === 1 ? "🥇" : e.pos === 2 ? "🥈" : e.pos === 3 ? "🥉" : `#${e.pos}`;
+          const row = document.createElement("div");
+          row.className = "first60-item";
+          row.style.setProperty("--cls-color", classColor(e.member.className));
+          row.innerHTML = `
+            <div class="first60-left">
+              <span class="first60-pos">${medal}</span>
+              <span style="color:${classColor(e.member.className)};font-weight:700">${esc(e.member.name)}</span>
+              ${e.classFirst ? `<span class="first60-cls-tag">1:a ${esc(e.member.className)}</span>` : ""}
+            </div>
+            <span class="first60-date">${esc(formatShortSvDate(e.date))}</span>
+          `;
+          row.addEventListener("click", () => openCharModal(e.member.name));
+          grid.appendChild(row);
+        }
+        f60El.innerHTML = "";
+        f60El.appendChild(grid);
+      }
+    }
+
     // Topplistor
     const boards = [
       { title: "⚔️ Flest Honorable Kills", get: (m) => (m.details && m.details.honorableKills) || 0, fmt: (v) => v.toLocaleString("sv-SE") },
@@ -1238,8 +1448,15 @@
       btn.addEventListener("click", () => switchTab(btn.dataset.gotoTab));
     });
 
-    // Redigeringsläge för Hem-fliken
+    // Redigeringsläge & Hjälte-karusell på Hem-fliken
+    document.getElementById("btnPrevHeroes")?.addEventListener("click", () => stepHomeHeroes(-1));
+    document.getElementById("btnNextHeroes")?.addEventListener("click", () => stepHomeHeroes(1));
     document.getElementById("btnShuffleHeroes")?.addEventListener("click", () => renderHomeHeroes(true));
+    const showcase = document.getElementById("homeShowcase");
+    if (showcase) {
+      showcase.addEventListener("mouseenter", () => { heroHoverPaused = true; });
+      showcase.addEventListener("mouseleave", () => { heroHoverPaused = false; });
+    }
     document.getElementById("btnEditHome")?.addEventListener("click", openHomeEditor);
     document.getElementById("btnResetHomeDraft")?.addEventListener("click", async () => {
       try { localStorage.removeItem(HOME_DRAFT_KEY); } catch (_) {}
@@ -1366,6 +1583,7 @@
       gvState.members = Array.isArray(data.members) ? data.members : [];
       gvState.itemIcons = (data.catalog && data.catalog.items) || {};
       buildRecipeIndex(gvState.members);
+      heroAwardsPool = [];
       renderRosterClassChips();
       updatePlannerBadge();
       renderHome();
