@@ -78,16 +78,35 @@
           <option value="3">Raider</option>
           <option value="4">Medlem</option>
         </select>
-        <select id="gvSort" class="gv-select" title="Sortera spelare">
-          <option value="level">Sortera: Level (högst)</option>
-          <option value="recent">Sortera: Senast aktiv</option>
-          <option value="name">Sortera: Namn (A–Ö)</option>
-          <option value="class">Sortera: Klass</option>
-          <option value="rank">Sortera: Rank</option>
-          <option value="hk">Sortera: Honorable Kills</option>
-          <option value="quests">Sortera: Flest Quests</option>
+        <select id="gvRoleFilter" class="gv-select" title="Filtrera på roll">
+          <option value="all">Alla roller</option>
+          <option value="tank">🛡️ Tank</option>
+          <option value="healer">💚 Healer</option>
+          <option value="melee">⚔️ Melee DPS</option>
+          <option value="ranged">🏹 Ranged DPS</option>
         </select>
+        <div class="gv-sort-group">
+          <select id="gvSort" class="gv-select" title="Sortera spelare">
+            <option value="level">Sortera: Level</option>
+            <option value="recent">Sortera: Senast aktiv</option>
+            <option value="name">Sortera: Namn</option>
+            <option value="class">Sortera: Klass</option>
+            <option value="role">Sortera: Roll</option>
+            <option value="rank">Sortera: Guildrank</option>
+            <option value="signed">Sortera: Anmälda till Raid</option>
+            <option value="race">Sortera: Ras</option>
+            <option value="hk">Sortera: Honorable Kills</option>
+            <option value="quests">Sortera: Klara Quests</option>
+            <option value="hp">Sortera: Högst HP</option>
+            <option value="sp">Sortera: Spell Power</option>
+            <option value="ap">Sortera: Attack Power</option>
+            <option value="recipes">Sortera: Kända recept</option>
+          </select>
+          <button type="button" id="gvSortDir" class="btn btn-xs btn-secondary gv-sort-dir" title="Växla stigande / fallande sortering">↓ Fallande</button>
+        </div>
+        <button type="button" id="gvResetFilters" class="btn btn-xs btn-ghost hidden" title="Återställ alla filter">✕ Nollställ</button>
       </div>
+      <div class="gv-sort-pills" id="gvSortPills" aria-label="Snabbsortering"></div>
       <div class="gv-chips-row">
         <div class="class-chips" id="gvClassChips"></div>
         <div class="gv-count-status" id="gvRosterStatus">Visar 0 spelare</div>
