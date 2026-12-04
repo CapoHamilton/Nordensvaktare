@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nordens Väktare — Raid Comp & Split Planner</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="crest" title="Horde — Nordens Väktare">NV</div>
+      <div>
+        <h1>Nordens Väktare <span class="badge-horde">HORDE</span></h1>
+        <p class="subtitle" id="guildMeta">Laddar roster…</p>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <label class="control-group">
+        <span>Raidformat</span>
+        <select id="formatSelect">
+          <option value="10">10-manna (2 grupper)</option>
+          <option value="20" selected>20-manna (4 grupper — ZG / AQ20)</option>
+          <option value="40">40-manna (8 grupper — MC / BWL / AQ40 / Naxx)</option>
+          <option value="2x10">Split: 2 × 10-manna (Raid A + B)</option>
+          <option value="2x20">Split: 2 × 20-manna (Raid A + B)</option>
+          <option value="2x40">Split: 2 × 40-manna (Raid A + B)</option>
+        </select>
+      </label>
+
+      <button class="btn btn-primary" id="btnOptimize" title="Fördelar alla markerade spelare optimalt mellan raids och grupper (Windfury, Blessings, Tanks, Healers, Loot-spridning)">
+        ⚡ Auto-optimera
+      </button>
+      <button class="btn btn-secondary" id="btnClearBoard" title="Flytta tillbaka alla spelare från raid-grupperna till bänken">
+        Rensa platser
+      </button>
+      <button class="btn btn-secondary" id="btnDiscord" title="Kopiera formaterad raidcomp för Discord">
+        📋 Discord-export
+      </button>
+      <button class="btn btn-secondary" id="btnShare" title="Kopiera delbar länk med hela uppställningen">
+        🔗 Dela länk
+      </button>
+      <button class="btn btn-ghost" id="btnRefresh" title="Hämta senaste rostern från nordensvaktare.json">
+        ↻ Uppdatera
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- VÄNSTER: Roster & Signups -->
+    <aside class="panel roster-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Roster &amp; Anmälda</h2>
+          <span class="muted" id="signupCounter">0 markerade</span>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-xs btn-secondary" id="btnImportNames" title="Klistra in namnlista från Discord / Raid-Helper">Importera namn</button>
+          <button class="btn btn-xs btn-secondary" id="btnAddPug" title="Lägg till en PUG eller Alt">+ PUG</button>
+        </div>
+      </div>
+
+      <div class="filters">
+        <input type="text" id="searchInput" placeholder="Sök spelare, klass, spec…" />
+        <div class="filter-row">
+          <label class="chip-toggle">
+            <input type="checkbox" id="filterLv60" />
+            <span>Bara Lv 60</span>
+          </label>
+          <label class="chip-toggle">
+            <input type="checkbox" id="filterSignedOnly" />
+            <span>Bara anmälda</span>
+          </label>
+          <button class="btn btn-xs btn-ghost" id="btnSelectLv60" title="Markera alla Lv 60 som anmälda">Markera alla 60</button>
+          <button class="btn btn-xs btn-ghost" id="btnUnselectAll" title="Avmarkera alla">Avmarkera</button>
+        </div>
+        <div class="class-chips" id="classChips"></div>
+      </div>
+
+      <div class="bench-dropzone" id="benchDropzone">
+        <div class="bench-hint">Klicka på bockrutan för att anmäla • Dra spelare till valfri grupp • Klicka på roll-ikonen för att byta roll</div>
+        <div class="roster-list" id="rosterList"></div>
+      </div>
+    </aside>
+
+    <!-- HÖGER: Raid-bräde med Drag-and-Drop + Live-analys -->
+    <section class="board-area">
+      <div class="raids-container" id="raidsContainer"></div>
+    </section>
+  </main>
+
+  <!-- MODAL: Lägg till PUG / Alt -->
+  <div class="modal-backdrop hidden" id="pugModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Lägg till spelare (PUG / Alt)</h3>
+        <button class="btn btn-xs btn-ghost" data-close="pugModal">✕</button>
+      </div>
+      <div class="modal-body form-grid">
+        <label>Namn <input type="text" id="pugName" placeholder="T.ex. Thrallsson" /></label>
+        <label>Level <input type="number" id="pugLevel" value="60" min="1" max="60" /></label>
+        <label>Klass
+          <select id="pugClass">
+            <option>Warrior</option>
+            <option>Paladin</option>
+            <option>Shaman</option>
+            <option>Priest</option>
+            <option>Druid</option>
+            <option>Rogue</option>
+            <option>Hunter</option>
+            <option>Mage</option>
+            <option>Warlock</option>
+          </select>
+        </label>
+        <label>Roll
+          <select id="pugRole">
+            <option value="tank">Tank</option>
+            <option value="healer">Healer</option>
+            <option value="melee">Melee DPS</option>
+            <option value="ranged">Ranged DPS</option>
+          </select>
+        </label>
+        <label>Spec (valfritt) <input type="text" id="pugSpec" placeholder="T.ex. Fury / Resto / Prot" /></label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-close="pugModal">Avbryt</button>
+        <button class="btn btn-primary" id="btnConfirmPug">Lägg till &amp; anmäl</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Importera namnlista (t.ex. från Discord / Raid-Helper) -->
+  <div class="modal-backdrop hidden" id="importModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Importera anmälda spelare</h3>
+        <button class="btn btn-xs btn-ghost" data-close="importModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted">Klistra in en lista med spelarnamn (ett per rad, eller kommaseparerat — t.ex. från Discord eller Raid-Helper). Matchande medlemmar i Nordens Väktare markeras automatiskt som anmälda!</p>
+        <textarea id="importText" rows="8" placeholder="Fel&#10;Men&#10;Svenskt&#10;Perox&#10;..."></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-close="importModal">Avbryt</button>
+        <button class="btn btn-primary" id="btnConfirmImport">Markera matchande</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Discord-export -->
+  <div class="modal-backdrop hidden" id="exportModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Discord-export</h3>
+        <button class="btn btn-xs btn-ghost" data-close="exportModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <textarea id="exportText" rows="14" readonly></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-close="exportModal">Stäng</button>
+        <button class="btn btn-primary" id="btnCopyExport">Kopiera text</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="roster-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
