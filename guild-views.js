@@ -315,6 +315,71 @@
         offEl.appendChild(card);
       }
     }
+
+    renderHomeHeroes(false);
+  }
+
+  let homeHeroSeed = 0;
+  function renderHomeHeroes(shuffle = false) {
+    const strip = document.getElementById("homeHeroesStrip");
+    if (!strip) return;
+    const withRender = gvState.members.filter((m) => m.details && m.details.render && m.details.render.main);
+    if (!withRender.length) {
+      strip.innerHTML = `<div class="muted" style="grid-column:1/-1">Laddar hjältar…</div>`;
+      return;
+    }
+
+    // Prioritera Lv 60 (och högst level) så spotlighten visar era starkaste karaktärer
+    const pool = withRender.filter((m) => (Number(m.level) || 0) >= 55);
+    const source = pool.length >= 6 ? [...pool] : [...withRender].sort((a, b) => (b.level - a.level));
+    if (shuffle) {
+      homeHeroSeed++;
+      for (let i = source.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [source[i], source[j]] = [source[j], source[i]];
+      }
+    } else {
+      source.sort((a, b) => (b.level - a.level) || ((a.rank ?? 9) - (b.rank ?? 9)) || a.name.localeCompare(b.name, "sv"));
+    }
+
+    // Sprid klasser så vi får en färgglad rad
+    const picked = [];
+    const seenCls = new Set();
+    for (const m of source) {
+      if (picked.length >= 6) break;
+      if (!seenCls.has(m.className)) {
+        picked.push(m);
+        seenCls.add(m.className);
+      }
+    }
+    for (const m of source) {
+      if (picked.length >= 6) break;
+      if (!picked.includes(m)) picked.push(m);
+    }
+
+    strip.innerHTML = "";
+    for (const m of picked) {
+      const det = m.details || {};
+      const color = classColor(m.className);
+      const crop = buildCropStyle(det.render.box, 4 / 5);
+      const specName = det.spec && det.spec.name ? det.spec.name : m.className;
+      const card = document.createElement("article");
+      card.className = "hero-mini-card";
+      card.style.setProperty("--cls-color", color);
+      card.innerHTML = `
+        <div class="hero-mini-art">
+          <span class="p-card-floor" aria-hidden="true"></span>
+          <img class="p-card-figure" src="${esc(det.render.main)}" alt="${esc(m.name)}" style="${crop}" loading="lazy" decoding="async" />
+          <span class="p-lvl-badge ${m.level >= 60 ? "is-60" : ""}"><b>${m.level}</b><span>LVL</span></span>
+        </div>
+        <div class="hero-mini-foot">
+          <div class="hero-mini-name">${esc(m.name)}</div>
+          <div class="hero-mini-sub">${esc(specName)} ${esc(m.className)}</div>
+        </div>
+      `;
+      card.addEventListener("click", () => openCharModal(m.name));
+      strip.appendChild(card);
+    }
   }
 
   function makeEditorItemRow(item, onRemove) {
@@ -1178,6 +1243,7 @@
     });
 
     // Redigeringsläge för Hem-fliken
+    document.getElementById("btnShuffleHeroes")?.addEventListener("click", () => renderHomeHeroes(true));
     document.getElementById("btnEditHome")?.addEventListener("click", openHomeEditor);
     document.getElementById("btnResetHomeDraft")?.addEventListener("click", async () => {
       try { localStorage.removeItem(HOME_DRAFT_KEY); } catch (_) {}
