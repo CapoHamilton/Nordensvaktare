@@ -1,6 +1,9 @@
 (() => {
   "use strict";
 
+  // Byt ut denna länk mot er riktiga Discord-inbjudan!
+  const DISCORD_INVITE_URL = "https://discord.gg/";
+
   const RANK_NAMES = {
     0: "Guild Master",
     1: "Officer",
@@ -39,7 +42,7 @@
   const ROLE_SORT_ORDER = { tank: 0, healer: 1, melee: 2, ranged: 3 };
 
   const gvState = {
-    activeTab: "roster",
+    activeTab: "home",
     guildData: null,
     members: [],
     itemIcons: {},
@@ -132,8 +135,8 @@
 
   // === FLIKBYTARE ===
   function switchTab(tabName, updateHash = true) {
-    const valid = ["roster", "planner", "stats", "crafting"];
-    const target = valid.includes(tabName) ? tabName : "roster";
+    const valid = ["home", "roster", "planner", "stats", "crafting"];
+    const target = valid.includes(tabName) ? tabName : "home";
     gvState.activeTab = target;
 
     document.querySelectorAll("#mainTabs .tab-btn").forEach((btn) => {
@@ -152,9 +155,60 @@
       history.replaceState(null, "", `#${target}`);
     }
 
+    if (target === "home") renderHome();
     if (target === "stats") renderStats();
     if (target === "crafting") renderCrafting();
     if (target === "roster") renderRosterGrid();
+  }
+
+  // === FLIK 0: HEM / STARTSIDA ===
+  function renderHome() {
+    const d1 = document.getElementById("homeDiscordLink");
+    const d2 = document.getElementById("homeDiscordLink2");
+    if (d1) d1.href = DISCORD_INVITE_URL;
+    if (d2) d2.href = DISCORD_INVITE_URL;
+
+    const ms = gvState.members;
+    const statsEl = document.getElementById("homeHeroStats");
+    if (statsEl && ms.length) {
+      const total = ms.length;
+      const lv60 = ms.filter((m) => (Number(m.level) || 0) >= 60).length;
+      const active7d = ms.filter((m) => isActiveWithinDays(m.details && m.details.lastLogin, 7)).length;
+      const recipes = gvState.recipeIndex.length;
+      statsEl.innerHTML = `
+        <div class="hero-stat-box"><span>Medlemmar</span><strong>${total}</strong><small>Horde • EU</small></div>
+        <div class="hero-stat-box"><span>Level 60</span><strong>${lv60}</strong><small>Redo för raids</small></div>
+        <div class="hero-stat-box"><span>Aktiva (7d)</span><strong>${active7d}</strong><small>Levande guild</small></div>
+        <div class="hero-stat-box"><span>Guild-recept</span><strong>${recipes}</strong><small>I Crafting-fliken</small></div>
+      `;
+    }
+
+    const offEl = document.getElementById("homeOfficersGrid");
+    if (offEl && ms.length) {
+      const leaders = ms
+        .filter((m) => m.rank === 0 || m.rank === 1)
+        .sort((a, b) => (a.rank - b.rank) || ((Number(b.level) || 0) - (Number(a.level) || 0)) || a.name.localeCompare(b.name, "sv"));
+      offEl.innerHTML = "";
+      for (const m of leaders) {
+        const det = m.details || {};
+        const color = classColor(m.className);
+        const avatar = det.render && det.render.avatar;
+        const card = document.createElement("div");
+        card.className = "officer-card";
+        card.style.setProperty("--cls-color", color);
+        card.innerHTML = `
+          ${avatar
+            ? `<img class="officer-avatar" src="${esc(avatar)}" alt="${esc(m.name)}" loading="lazy" />`
+            : `<div class="officer-avatar" style="display:grid;place-items:center;font-weight:800;color:${color}">${esc(m.name.slice(0, 2).toUpperCase())}</div>`}
+          <div class="officer-info">
+            <div class="officer-name">${esc(m.name)}</div>
+            <div class="officer-role">${esc(RANK_NAMES[m.rank] || "Officer")} • Lv ${m.level} ${esc(m.className)}</div>
+          </div>
+        `;
+        card.addEventListener("click", () => openCharModal(m.name));
+        offEl.appendChild(card);
+      }
+    }
   }
 
   function updatePlannerBadge() {
@@ -947,6 +1001,9 @@
     document.querySelectorAll("#mainTabs .tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
+    document.querySelectorAll("[data-goto-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.gotoTab));
+    });
 
     document.getElementById("gvSearch")?.addEventListener("input", (e) => {
       gvState.rosterFilter.search = e.target.value;
@@ -1029,6 +1086,7 @@
       buildRecipeIndex(gvState.members);
       renderRosterClassChips();
       updatePlannerBadge();
+      renderHome();
       renderRosterGrid();
       if (gvState.activeTab === "stats") renderStats();
       if (gvState.activeTab === "crafting") renderCrafting();
@@ -1048,12 +1106,12 @@
     updatePlannerBadge();
   }
 
-  // Välj startflik baserat på URL-hash (#comp= -> Raid Planner, annars #stats/#crafting/#planner eller default #roster)
+  // Välj startflik baserat på URL-hash (#comp= -> Raid Planner, annars #roster/#planner/#stats/#crafting eller default #home)
   if (location.hash.startsWith("#comp=")) {
     switchTab("planner", false);
-  } else if (location.hash === "#planner" || location.hash === "#stats" || location.hash === "#crafting" || location.hash === "#roster") {
+  } else if (["#home", "#roster", "#planner", "#stats", "#crafting"].includes(location.hash)) {
     switchTab(location.hash.slice(1), false);
   } else {
-    switchTab("roster", false);
+    switchTab("home", false);
   }
 })();
