@@ -1,8 +1,10 @@
 (() => {
   "use strict";
 
-  const LIVE_URL = "https://capohamilton.github.io/Nordensvaktare/nordensvaktare.json";
+  const LOCAL_URL = "nordensvaktare.json";
+  const UPSTREAM_URL = "https://bootcutter.github.io/Sticky-Fingers/nordensvaktare.json";
   const STORAGE_KEY = "nv_raid_planner_v1";
+  const ROSTER_CACHE_KEY = "nv_roster_cache_v1";
 
   const CLASS_COLORS = {
     Warrior: "#C79C6E",
@@ -252,36 +254,108 @@
     window.dispatchEvent(new CustomEvent("nv:data-ready", { detail: { guildData, state } }));
   }
 
+  function tsOf(data) {
+    if (!data || !data.generatedAt) return 0;
+    const t = new Date(data.generatedAt).getTime();
+    return Number.isNaN(t) ? 0 : t;
+  }
+
+  function saveRosterCache(data) {
+    try {
+      localStorage.setItem(ROSTER_CACHE_KEY, JSON.stringify(data));
+    } catch (_) {}
+  }
+
+  function loadRosterCache() {
+    try {
+      const raw = localStorage.getItem(ROSTER_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && Array.isArray(parsed.members) ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function describeRosterDiff(prevData, nextData) {
+    if (!prevData || !Array.isArray(prevData.members)) return null;
+    const prevMap = new Map(prevData.members.map((m) => [m.name, Number(m.level) || 0]));
+    let added = 0;
+    let levelUps = 0;
+    for (const m of nextData.members || []) {
+      if (!prevMap.has(m.name)) {
+        added++;
+      } else if ((Number(m.level) || 0) > prevMap.get(m.name)) {
+        levelUps++;
+      }
+    }
+    const parts = [];
+    if (added > 0) parts.push(`+${added} nya`);
+    if (levelUps > 0) parts.push(`${levelUps} level-up${levelUps > 1 ? "s" : ""}`);
+    return parts.length ? parts.join(", ") : null;
+  }
+
+  async function fetchJsonSafe(url, timeoutMs = 8000) {
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const sep = url.includes("?") ? "&" : "?";
+      const res = await fetch(`${url}${sep}t=${Date.now()}`, {
+        cache: "no-store",
+        signal: ctrl ? ctrl.signal : undefined,
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data && Array.isArray(data.members) && data.members.length > 0 ? data : null;
+    } catch (_) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   async function loadRoster(forceLive = false) {
-    if (forceLive) {
-      try {
-        const res = await fetch(LIVE_URL, { cache: "no-cache" });
-        if (res.ok) {
-          const data = await res.json();
-          hydratePlayers(data);
-          renderAll();
-          showToast("Hämtade färsk roster för Nordens Väktare!");
-          return;
-        }
-      } catch (_) {}
-      showToast("Kunde inte nå live-API just nu — använder lokal roster.");
+    // 1. Direktvisning (0 ms) från localStorage-cache eller inbäddad fallback vid sidstart
+    if (!forceLive && !state.rawGuildData) {
+      const cached = loadRosterCache();
+      const initial = (cached && tsOf(cached) >= tsOf(window.NV_FALLBACK_GUILD))
+        ? cached
+        : (window.NV_FALLBACK_GUILD || cached);
+      if (initial) {
+        hydratePlayers(initial);
+        renderAll();
+      }
     }
 
-    // Försök lokal nordensvaktare.json på webbserver, annars inbäddad fallback
-    try {
-      if (location.protocol !== "file:") {
-        const res = await fetch("nordensvaktare.json", { cache: "no-cache" });
-        if (res.ok) {
-          hydratePlayers(await res.json());
-          renderAll();
-          return;
-        }
-      }
-    } catch (_) {}
+    const prevData = state.rawGuildData;
+    const prevTs = tsOf(prevData);
+    let bestData = null;
 
-    if (window.NV_FALLBACK_GUILD) {
-      hydratePlayers(window.NV_FALLBACK_GUILD);
+    // 2. Hämta egen lokal nordensvaktare.json (snabbast)
+    if (location.protocol !== "file:") {
+      const localData = await fetchJsonSafe(LOCAL_URL, 6000);
+      if (localData) bestData = localData;
+    }
+
+    // 3. Vid manuell uppdatering, eller om lokal fil saknas / är äldre än 45 min: kolla upstream och välj nyaste
+    const localAgeMin = bestData ? (Date.now() - tsOf(bestData)) / 60000 : Infinity;
+    if (forceLive || !bestData || localAgeMin > 45) {
+      const upstreamData = await fetchJsonSafe(UPSTREAM_URL, 8000);
+      if (upstreamData && tsOf(upstreamData) > tsOf(bestData)) {
+        bestData = upstreamData;
+      }
+    }
+
+    if (bestData && tsOf(bestData) > prevTs) {
+      const diffTxt = describeRosterDiff(prevData, bestData);
+      hydratePlayers(bestData);
       renderAll();
+      saveRosterCache(bestData);
+      if (forceLive || diffTxt) {
+        showToast(diffTxt ? `Roster uppdaterad! (${diffTxt})` : "Hämtade färsk roster för Nordens Väktare!");
+      }
+    } else if (forceLive) {
+      showToast(bestData ? "Du har redan senaste rostern!" : "Kunde inte nå ny roster just nu.");
     }
   }
 
