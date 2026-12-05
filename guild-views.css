@@ -2013,3 +2013,91 @@ body:not(.is-officer) .officer-only {
   border: 1px solid #4a3c2f !important;
   background: #12100e !important;
 }
+
+
+/* === NYHETSBANNER & POP-OUT MODAL === */
+.news-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  background: linear-gradient(90deg, rgba(153, 27, 27, 0.22), rgba(18, 16, 14, 0.95) 65%);
+  border: 1px solid #4d3528;
+  border-left: 3px solid var(--gold);
+  border-radius: 3px;
+}
+
+.news-strip-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.news-tag {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  padding: 3px 7px;
+  border-radius: 2px;
+  background: var(--horde);
+  color: #f4ead6;
+  border: 1px solid #b83a34;
+  white-space: nowrap;
+}
+
+.news-strip-preview {
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 560px;
+}
+
+.news-popup-modal {
+  width: min(540px, 94vw) !important;
+  border-top: 3px solid var(--gold) !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.88) !important;
+}
+
+.news-popup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px 10px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(90deg, rgba(153, 27, 27, 0.18), transparent);
+}
+
+.news-popup-body {
+  padding: 18px 20px 14px;
+}
+
+.news-popup-body h2 {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 21px;
+  color: #f4ead6;
+  letter-spacing: 0.5px;
+}
+
+.news-popup-text {
+  font-size: 14px;
+  line-height: 1.65;
+  color: #d6cdc0;
+  white-space: pre-line;
+}
+
+.news-popup-author {
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--gold);
+  font-style: italic;
+}
