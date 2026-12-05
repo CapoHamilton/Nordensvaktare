@@ -244,6 +244,7 @@
       return;
     }
 
+    hideItemTooltip();
     gvState.activeTab = target;
 
     document.querySelectorAll("#mainTabs .tab-btn").forEach((btn) => {
@@ -1903,7 +1904,7 @@
       renderCrafting();
     });
 
-    // Stäng karaktärsmodal vid klick utanför eller Escape
+    // Stäng karaktärsmodal & dölj alltid svävande tooltip vid stängning/scroll/navigering
     const cm = document.getElementById("charModal");
     if (cm) {
       cm.addEventListener("click", (e) => {
@@ -1912,7 +1913,21 @@
           hideItemTooltip();
         }
       });
+      cm.addEventListener("mouseleave", hideItemTooltip);
+      cm.querySelector("[data-close='charModal']")?.addEventListener("click", hideItemTooltip);
     }
+    document.getElementById("cmBody")?.addEventListener("scroll", hideItemTooltip, { passive: true });
+    window.addEventListener("scroll", hideItemTooltip, { passive: true });
+    window.addEventListener("hashchange", hideItemTooltip);
+    window.addEventListener("popstate", hideItemTooltip);
+    window.addEventListener("blur", hideItemTooltip);
+    document.addEventListener("mousemove", (e) => {
+      const tt = document.getElementById("wowTooltip");
+      if (!tt || tt.classList.contains("hidden")) return;
+      if (cm?.classList.contains("hidden") || !e.target.closest?.(".cm-gear-item, .cm-talent-pill")) {
+        hideItemTooltip();
+      }
+    });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         document.getElementById("charModal")?.classList.add("hidden");
