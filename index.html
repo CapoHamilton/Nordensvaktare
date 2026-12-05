@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Cinzel:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=8" />
-  <link rel="stylesheet" href="guild-views.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="guild-views.css?v=9" />
 </head>
 <body>
   <header class="topbar">
@@ -76,6 +76,18 @@
         <button type="button" class="btn btn-xs btn-publish hidden" id="btnQuickPublish" title="Publicera ditt lokala utkast direkt till hemsidan för alla">🚀 Publicera live</button>
         <button type="button" class="btn btn-xs btn-secondary" id="btnEditHome">✏️ Redigera texter</button>
         <button type="button" class="btn btn-xs btn-ghost hidden" id="btnResetHomeDraft" title="Återställ till publicerade texter">↺ Återställ</button>
+      </div>
+    </div>
+
+    <!-- AKTUELLT / NYHETSBANNER -->
+    <div class="news-strip hidden" id="homeNewsStrip">
+      <div class="news-strip-left">
+        <span class="news-tag">AKTUELLT</span>
+        <strong id="newsStripTitle"></strong>
+        <span class="news-strip-preview" id="newsStripPreview"></span>
+      </div>
+      <div class="news-strip-actions">
+        <button type="button" class="btn btn-xs btn-secondary" id="btnOpenNewsPopup">Läs mer</button>
       </div>
     </div>
 
@@ -299,6 +311,24 @@
     </div>
   </div>
 
+  <!-- MODAL: Nyhets-popup (Krigsbud / Meddelande till besökare) -->
+  <div class="modal-backdrop hidden" id="newsPopupModal">
+    <div class="modal news-popup-modal">
+      <div class="news-popup-head">
+        <span class="news-tag">MEDDELANDE FRÅN LEDNINGEN</span>
+        <button class="btn btn-xs btn-ghost" data-close="newsPopupModal">✕</button>
+      </div>
+      <div class="news-popup-body">
+        <h2 id="npTitle">Aktuellt i Nordens Väktare</h2>
+        <div class="news-popup-text" id="npBody"></div>
+        <div class="news-popup-author" id="npAuthor"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="btnDismissNews">Uppfattat</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: Officers-inloggning -->
   <div class="modal-backdrop hidden" id="officerLoginModal">
     <div class="modal officer-login-modal">
@@ -338,6 +368,25 @@
         <button class="btn btn-xs btn-ghost" data-close="homeEditModal">✕</button>
       </div>
       <div class="home-edit-body">
+        <div class="he-section">
+          <div class="he-list-head">
+            <h4>Nyhets-popup &amp; Aktuellt meddelande</h4>
+            <label class="chip-toggle" style="flex-direction:row;align-items:center;gap:6px;margin:0">
+              <input type="checkbox" id="heNewsEnabled" />
+              <span>Visa på hemsidan</span>
+            </label>
+          </div>
+          <div class="he-grid-2">
+            <label>Nyhetsrubrik <input type="text" id="heNewsTitle" placeholder="T.ex. Nästa raid på söndag 19:30" /></label>
+            <label>Avsändare / Datum <input type="text" id="heNewsAuthor" placeholder="T.ex. Ledningen • 5 dec" /></label>
+          </div>
+          <label>Meddelande (visas i popupen) <textarea id="heNewsBody" rows="3" placeholder="Skriv ert meddelande här…"></textarea></label>
+          <label class="chip-toggle" style="flex-direction:row;align-items:center;gap:6px;width:fit-content">
+            <input type="checkbox" id="heNewsPopup" />
+            <span>Öppna automatiskt som pop-out för besökare (visas 1 gång per nytt meddelande)</span>
+          </label>
+        </div>
+
         <div class="he-section">
           <h4>Toppbanner &amp; Discord</h4>
           <div class="he-grid-2">
@@ -489,8 +538,8 @@
 
   <div class="toast hidden" id="toast"></div>
 
-  <script src="roster-data.js?v=8"></script>
-  <script src="app.js?v=8"></script>
-  <script src="guild-views.js?v=8"></script>
+  <script src="roster-data.js?v=9"></script>
+  <script src="app.js?v=9"></script>
+  <script src="guild-views.js?v=9"></script>
 </body>
 </html>
