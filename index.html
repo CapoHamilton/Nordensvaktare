@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nordens Väktare — Guild &amp; Raid Planner</title>
   <link rel="icon" type="image/jpeg" href="assets/nv-logo.jpg" />
-  <link rel="stylesheet" href="styles.css" />
-  <link rel="stylesheet" href="guild-views.css" />
+  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="guild-views.css?v=7" />
 </head>
 <body>
   <header class="topbar">
@@ -306,7 +306,10 @@
       <form id="officerLoginForm">
         <div class="modal-body" style="display:flex;flex-direction:column;gap:10px">
           <p class="muted" style="margin:0">Ange Nordens Väktares officers-lösenord för att låsa upp <b>Raid Plannern</b> och <b>redigeringsläget</b>.</p>
-          <input type="password" id="officerPasswordInput" class="gv-search" placeholder="Lösenord…" autocomplete="current-password" required />
+          <div class="he-token-row">
+            <input type="password" id="officerPasswordInput" class="gv-search" placeholder="Lösenord…" autocomplete="current-password" required />
+            <button type="button" class="btn btn-xs btn-ghost" id="btnToggleOfficerPw" title="Visa/dölj lösenord">👁️</button>
+          </div>
           <label class="chip-toggle" style="width:fit-content">
             <input type="checkbox" id="officerRemember" checked />
             <span>Håll mig inloggad i denna webbläsare</span>
@@ -483,8 +486,8 @@
 
   <div class="toast hidden" id="toast"></div>
 
-  <script src="roster-data.js"></script>
-  <script src="app.js"></script>
-  <script src="guild-views.js"></script>
+  <script src="roster-data.js?v=7"></script>
+  <script src="app.js?v=7"></script>
+  <script src="guild-views.js?v=7"></script>
 </body>
 </html>
