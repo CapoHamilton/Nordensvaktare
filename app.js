@@ -3,6 +3,9 @@
 
   const LOCAL_URL = "nordensvaktare.json";
   const UPSTREAM_URL = "https://bootcutter.github.io/Sticky-Fingers/nordensvaktare.json";
+  const SHARED_COMP_URL = "raid-comp.json";
+  const GH_COMP_API = "https://api.github.com/repos/CapoHamilton/Nordensvaktare/contents/raid-comp.json";
+  const GH_TOKEN_KEY = "nv_gh_publish_token_v1";
   const STORAGE_KEY = "nv_raid_planner_v1";
   const ROSTER_CACHE_KEY = "nv_roster_cache_v1";
 
@@ -144,30 +147,143 @@
     toastTimer = setTimeout(() => el.classList.add("hidden"), 2800);
   }
 
-  // --- Sparning & URL-delning ---
-  function saveLocal() {
+  // --- Sparning, automatisk Cloud-synk & URL-delning ---
+  let localCompUpdatedAt = 0;
+  let cloudSaveTimer = null;
+  let cloudSaving = false;
+
+  function setSyncStatus(text, cls = "", clickable = false) {
+    const el = document.getElementById("raidSyncStatus");
+    if (!el) return;
+    el.textContent = text;
+    el.className = "raid-sync-status" + (cls ? " " + cls : "") + (clickable ? " is-clickable" : "");
+  }
+
+  function buildCompPayload(ts = Date.now()) {
+    return {
+      updatedAt: ts,
+      format: state.format,
+      roleOverrides: state.roleOverrides,
+      signedIds: Array.from(state.signedIds),
+      pugs: state.pugs,
+      board: state.board,
+    };
+  }
+
+  function applyCompPayload(d) {
+    if (!d || typeof d !== "object") return;
+    if (d.format && FORMATS[d.format]) state.format = d.format;
+    if (d.roleOverrides) state.roleOverrides = d.roleOverrides;
+    if (Array.isArray(d.signedIds)) state.signedIds = new Set(d.signedIds);
+    if (Array.isArray(d.pugs)) state.pugs = d.pugs;
+    if (Array.isArray(d.board)) state.board = d.board;
+    if (typeof d.updatedAt === "number") localCompUpdatedAt = d.updatedAt;
+  }
+
+  function saveLocal(skipCloud = false) {
+    const now = Date.now();
+    localCompUpdatedAt = now;
+    const payload = buildCompPayload(now);
     try {
-      const payload = {
-        format: state.format,
-        roleOverrides: state.roleOverrides,
-        signedIds: Array.from(state.signedIds),
-        pugs: state.pugs,
-        board: state.board,
-      };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch (_) {}
+    if (!skipCloud) scheduleCloudSave();
   }
 
   function loadLocal() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
-      const d = JSON.parse(raw);
-      if (d.format && FORMATS[d.format]) state.format = d.format;
-      if (d.roleOverrides) state.roleOverrides = d.roleOverrides;
-      if (Array.isArray(d.signedIds)) state.signedIds = new Set(d.signedIds);
-      if (Array.isArray(d.pugs)) state.pugs = d.pugs;
-      if (Array.isArray(d.board)) state.board = d.board;
+      applyCompPayload(JSON.parse(raw));
+    } catch (_) {}
+  }
+
+  function getGhToken() {
+    try { return (localStorage.getItem(GH_TOKEN_KEY) || "").trim(); } catch (_) { return ""; }
+  }
+
+  function scheduleCloudSave() {
+    if (!document.body.classList.contains("is-officer")) return;
+    const token = getGhToken();
+    if (!token) {
+      setSyncStatus("💾 Lokalt (koppla GitHub-token)", "", true);
+      return;
+    }
+    setSyncStatus("⏳ Sparar snart…", "is-saving");
+    clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = setTimeout(() => pushSharedRaidComp(), 2400);
+  }
+
+  async function pushSharedRaidComp() {
+    const token = getGhToken();
+    if (!token || cloudSaving) return;
+    cloudSaving = true;
+    setSyncStatus("⏳ Sparar till guilden…", "is-saving");
+    try {
+      const headers = {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+      };
+      let sha = null;
+      const getRes = await fetch(`${GH_COMP_API}?t=${Date.now()}`, { headers, cache: "no-store" });
+      if (getRes.ok) {
+        const meta = await getRes.json();
+        sha = meta.sha || null;
+      } else if (getRes.status === 401 || getRes.status === 403) {
+        setSyncStatus("⚠️ Token saknar rättighet", "", true);
+        return;
+      }
+
+      const payload = buildCompPayload(localCompUpdatedAt || Date.now());
+      const jsonStr = JSON.stringify(payload, null, 2) + "\n";
+      const b64 = btoa(unescape(encodeURIComponent(jsonStr)));
+      const body = {
+        message: "Auto-synk raid comp (Raid Planner)",
+        content: b64,
+        branch: "main",
+      };
+      if (sha) body.sha = sha;
+
+      const putRes = await fetch(GH_COMP_API, {
+        method: "PUT",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (putRes.ok) {
+        setSyncStatus("☁️ Synkad för officers", "is-synced");
+      } else {
+        setSyncStatus("⚠️ Synkfel", "", true);
+      }
+    } catch (_) {
+      setSyncStatus("⚠️ Offline (sparat lokalt)");
+    } finally {
+      cloudSaving = false;
+    }
+  }
+
+  async function loadSharedRaidComp(force = false) {
+    if (location.protocol === "file:") return;
+    if (!force && location.hash.startsWith("#comp=")) return;
+    try {
+      const res = await fetch(`${SHARED_COMP_URL}?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const cloud = await res.json();
+      const cloudTs = Number(cloud && cloud.updatedAt) || 0;
+      if (cloudTs > localCompUpdatedAt) {
+        applyCompPayload(cloud);
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cloud)); } catch (_) {}
+        if (state.rawGuildData) {
+          hydratePlayers(state.rawGuildData);
+          renderAll();
+          window.dispatchEvent(new CustomEvent("nv:signups-changed"));
+        }
+        setSyncStatus("☁️ Synkad för officers", "is-synced");
+        showToast("Laddade senaste delade raidcompen!");
+      } else if (getGhToken()) {
+        setSyncStatus("☁️ Synkad för officers", "is-synced");
+      } else {
+        setSyncStatus("💾 Lokalt (koppla GitHub-token)", "", true);
+      }
     } catch (_) {}
   }
 
@@ -1081,6 +1197,7 @@
     inferRole,
     getState: () => state,
     showToast,
+    syncSharedComp: () => loadSharedRaidComp(false),
     isSigned: (id) => state.signedIds.has(id),
     toggleSignup: (id) => {
       if (state.signedIds.has(id)) {
@@ -1102,4 +1219,5 @@
   renderClassChips();
   bindEvents();
   loadRoster(false);
+  loadSharedRaidComp(false);
 })();
