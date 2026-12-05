@@ -1,3 +1,48 @@
+/* === OFFICERS-INLOGGNING & SYNKSTATUS === */
+body:not(.is-officer) .officer-only {
+  display: none !important;
+}
+
+.btn-officer-auth.logged-in {
+  color: #6df0a3;
+  border-color: rgba(56, 217, 124, 0.45);
+}
+
+.officer-login-modal {
+  width: min(410px, 94vw) !important;
+}
+
+.officer-login-error {
+  color: var(--bad);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.raid-sync-status {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.raid-sync-status.is-synced {
+  color: #6df0a3;
+  border-color: rgba(56, 217, 124, 0.4);
+}
+
+.raid-sync-status.is-saving {
+  color: var(--gold);
+  border-color: rgba(240, 180, 41, 0.45);
+}
+
+.raid-sync-status.is-clickable {
+  cursor: pointer;
+}
+
 /* === TOPBAR GUILDLOGGA === */
 .crest-logo {
   padding: 0 !important;
