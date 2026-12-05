@@ -2101,3 +2101,51 @@ body:not(.is-officer) .officer-only {
   color: var(--gold);
   font-style: italic;
 }
+
+
+/* === KLASS-FILTERKNAPPAR (TYDLIG KONTRAST & KLASSFÄRG) === */
+#gvClassChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#gvClassChips .class-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 2px;
+  background: #171412;
+  border: 1px solid #332b24;
+  color: var(--cls-color, var(--text));
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+#gvClassChips .class-chip .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+#gvClassChips .class-chip .muted {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+#gvClassChips .class-chip:hover {
+  background: #221d19;
+  border-color: var(--cls-color, var(--gold));
+}
+
+#gvClassChips .class-chip.active {
+  background: color-mix(in srgb, var(--cls-color, var(--gold)) 22%, #14110f);
+  border-color: var(--cls-color, var(--gold));
+  color: #ffffff;
+}
