@@ -2,6 +2,7 @@
   "use strict";
 
   const HOME_DRAFT_KEY = "nv_home_content_draft_v1";
+  const NEWS_SEEN_KEY = "nv_news_seen_sig_v1";
   const GH_TOKEN_KEY = "nv_gh_publish_token_v1";
   const OFFICER_AUTH_KEY = "nv_officer_auth_v1";
   const OFFICER_PASS_HASH = "6289b8c396289914bf84803aadc2230d9b54187ad17b582549e94c4d36689dbc";
@@ -35,6 +36,13 @@
     discordBannerTitle: "💬 Häng med oss på Discord!",
     discordBannerText: "Raid-anmälningar, röstchatt, dungeon-grupper, crafting-förfrågningar och gött snack dygnet runt.",
     discordBannerBtn: "Öppna Nordens Väktare Discord →",
+    news: {
+      enabled: true,
+      popup: true,
+      title: "Välkommen till Nordens Väktares nya sida!",
+      body: "Här hittar ni nu hela guildens roster med 3D-kort, Armory & gear, statistik, 'Vem kan crafta?'-sök och vår Raid Planner.\n\nHåll utkik i Discord för kommande raids och dungeon-kvällar!",
+      author: "— Ledningen",
+    },
   };
 
   let homeContent = JSON.parse(JSON.stringify(DEFAULT_HOME_CONTENT));
@@ -269,7 +277,61 @@
       ...raw,
       pillars: Array.isArray(raw.pillars) ? raw.pillars : DEFAULT_HOME_CONTENT.pillars,
       rules: Array.isArray(raw.rules) ? raw.rules : DEFAULT_HOME_CONTENT.rules,
+      news: raw.news && typeof raw.news === "object"
+        ? { ...DEFAULT_HOME_CONTENT.news, ...raw.news }
+        : { ...DEFAULT_HOME_CONTENT.news },
     };
+  }
+
+  function newsSignature(n) {
+    return `${(n && n.title) || ""}::${(n && n.body) || ""}`.trim();
+  }
+
+  function openNewsPopup() {
+    const n = homeContent.news || {};
+    const titleEl = document.getElementById("npTitle");
+    const bodyEl = document.getElementById("npBody");
+    const authorEl = document.getElementById("npAuthor");
+    if (titleEl) titleEl.textContent = n.title || "Aktuellt i Nordens Väktare";
+    if (bodyEl) bodyEl.textContent = n.body || "";
+    if (authorEl) {
+      authorEl.textContent = n.author || "";
+      authorEl.classList.toggle("hidden", !n.author);
+    }
+    document.getElementById("newsPopupModal")?.classList.remove("hidden");
+  }
+
+  function dismissNewsPopup() {
+    document.getElementById("newsPopupModal")?.classList.add("hidden");
+    const sig = newsSignature(homeContent.news);
+    if (sig) {
+      try { localStorage.setItem(NEWS_SEEN_KEY, sig); } catch (_) {}
+    }
+  }
+
+  let newsAutoChecked = false;
+  function renderNewsSection() {
+    const n = homeContent.news || {};
+    const strip = document.getElementById("homeNewsStrip");
+    const hasContent = Boolean(n.enabled && ((n.title && n.title.trim()) || (n.body && n.body.trim())));
+    if (strip) {
+      strip.classList.toggle("hidden", !hasContent);
+      if (hasContent) {
+        const tEl = document.getElementById("newsStripTitle");
+        const pEl = document.getElementById("newsStripPreview");
+        if (tEl) tEl.textContent = n.title || "Aktuellt";
+        if (pEl) pEl.textContent = (n.body || "").replace(/\s+/g, " ").trim();
+      }
+    }
+    if (!newsAutoChecked && hasContent && n.popup) {
+      newsAutoChecked = true;
+      const sig = newsSignature(n);
+      let seen = "";
+      try { seen = localStorage.getItem(NEWS_SEEN_KEY) || ""; } catch (_) {}
+      if (seen !== sig) {
+        setTimeout(() => openNewsPopup(), 350);
+      }
+    }
   }
 
   async function loadHomeContent() {
@@ -342,6 +404,7 @@
     document.getElementById("homeDraftBadge")?.classList.toggle("hidden", !homeHasLocalDraft);
     document.getElementById("btnResetHomeDraft")?.classList.toggle("hidden", !homeHasLocalDraft);
     document.getElementById("btnQuickPublish")?.classList.toggle("hidden", !homeHasLocalDraft);
+    renderNewsSection();
 
     const ms = gvState.members;
     const statsEl = document.getElementById("homeHeroStats");
@@ -778,6 +841,13 @@
 
   function openHomeEditor() {
     const c = homeContent;
+    const n = c.news || DEFAULT_HOME_CONTENT.news;
+    document.getElementById("heNewsEnabled").checked = Boolean(n.enabled);
+    document.getElementById("heNewsPopup").checked = Boolean(n.popup);
+    document.getElementById("heNewsTitle").value = n.title || "";
+    document.getElementById("heNewsBody").value = n.body || "";
+    document.getElementById("heNewsAuthor").value = n.author || "";
+
     document.getElementById("heOverline").value = c.overline || "";
     document.getElementById("heDiscordUrl").value = c.discordUrl || "";
     document.getElementById("heTitlePrefix").value = c.titlePrefix || "";
@@ -810,6 +880,13 @@
 
     return {
       ...homeContent,
+      news: {
+        enabled: Boolean(document.getElementById("heNewsEnabled")?.checked),
+        popup: Boolean(document.getElementById("heNewsPopup")?.checked),
+        title: (document.getElementById("heNewsTitle")?.value || "").trim(),
+        body: (document.getElementById("heNewsBody")?.value || "").trim(),
+        author: (document.getElementById("heNewsAuthor")?.value || "").trim(),
+      },
       overline: document.getElementById("heOverline").value.trim(),
       discordUrl: document.getElementById("heDiscordUrl").value.trim() || "https://discord.gg/XwDZr3nEG",
       titlePrefix: document.getElementById("heTitlePrefix").value.trim(),
@@ -1650,6 +1727,15 @@
     document.querySelectorAll("[data-goto-tab]").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.gotoTab));
     });
+
+    // Nyhets-popup & Aktuellt-banner
+    document.getElementById("btnOpenNewsPopup")?.addEventListener("click", openNewsPopup);
+    document.getElementById("btnDismissNews")?.addEventListener("click", dismissNewsPopup);
+    const npm = document.getElementById("newsPopupModal");
+    if (npm) {
+      npm.addEventListener("click", (e) => { if (e.target === npm) dismissNewsPopup(); });
+      npm.querySelector("[data-close]")?.addEventListener("click", dismissNewsPopup);
+    }
 
     // Officers-inloggning & utloggning
     document.getElementById("btnOfficerAuth")?.addEventListener("click", () => {
