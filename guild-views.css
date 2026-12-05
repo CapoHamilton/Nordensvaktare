@@ -2154,3 +2154,458 @@ body:not(.is-officer) .officer-only {
   border-color: var(--cls-color, var(--gold));
   color: #ffffff;
 }
+
+/* === FLIK 4: KILL-LIST (VERIFIERADE RAIDS & DUNGEONS) === */
+.kills-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.kills-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
+.kills-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kills-filter-chips {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.kills-filter-chips .btn.active {
+  background: rgba(153, 27, 27, 0.35);
+  border-color: var(--horde);
+  color: #f7efe6;
+}
+
+/* Verifierade Raids */
+.raids-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 14px;
+}
+
+.raid-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 2px solid var(--horde);
+}
+
+.raid-card.has-kills {
+  border-top-color: var(--gold);
+}
+
+.raid-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.raid-card-head h3 {
+  margin: 4px 0 0;
+  font-family: "Cinzel", serif;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  color: #f3ece2;
+}
+
+.raid-card-tags {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.raid-size-tag,
+.raid-verified-tag {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
+  border-radius: 2px;
+}
+
+.raid-size-tag {
+  background: #1d1916;
+  border: 1px solid #3a3028;
+  color: #d6c8b6;
+}
+
+.raid-verified-tag {
+  background: rgba(194, 149, 71, 0.14);
+  border: 1px solid rgba(194, 149, 71, 0.45);
+  color: var(--gold);
+}
+
+.raid-status-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+.raid-status-badge.upcoming {
+  background: #1a1613;
+  border: 1px solid #3c322a;
+  color: #c7b8a3;
+}
+
+.raid-status-badge.progress {
+  background: rgba(153, 27, 27, 0.28);
+  border: 1px solid var(--horde);
+  color: #fca5a5;
+}
+
+.raid-status-badge.cleared {
+  background: rgba(34, 197, 94, 0.18);
+  border: 1px solid rgba(34, 197, 94, 0.5);
+  color: #86efac;
+}
+
+.raid-card-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.raid-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.raid-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.raid-progress-meta strong {
+  color: #eee5d8;
+}
+
+.raid-boss-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px dashed rgba(255, 255, 255, 0.09);
+  margin-top: 2px;
+}
+
+.raid-boss-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.07);
+  font-size: 13px;
+}
+
+.raid-boss-row:last-child {
+  border-bottom: none;
+}
+
+.raid-boss-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.raid-boss-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 2px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  background: #1b1714;
+  border: 1px solid #342b24;
+  color: #786d62;
+  flex-shrink: 0;
+}
+
+.raid-boss-dot.down {
+  background: rgba(153, 27, 27, 0.35);
+  border-color: var(--horde);
+  color: #f87171;
+}
+
+.raid-boss-name {
+  color: #c8beb0;
+  font-weight: 600;
+}
+
+.raid-boss-row.is-down .raid-boss-name {
+  color: #f5eee4;
+}
+
+.raid-lock-tag {
+  font-size: 10px;
+  color: #b7a387;
+  background: #1b1713;
+  border: 1px solid #352c24;
+  padding: 1px 5px;
+  border-radius: 2px;
+}
+
+.raid-boss-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.raid-boss-count {
+  font-family: "Barlow", sans-serif;
+  font-weight: 800;
+  font-size: 13px;
+  color: #6b6157;
+  min-width: 24px;
+  text-align: right;
+}
+
+.raid-boss-count.down {
+  color: #dc2626;
+}
+
+.raid-pending-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px dashed #342b24;
+  border-radius: 3px;
+  font-size: 12.5px;
+}
+
+.raid-pending-note > span:first-child {
+  font-weight: 700;
+  color: #e6dac8;
+}
+
+/* Avklarade Dungeons */
+.dungeon-kills-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 12px;
+}
+
+.dk-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.14s ease;
+}
+
+.dk-card:hover {
+  border-color: #4a3a2d;
+}
+
+.dk-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.dk-boss {
+  font-weight: 700;
+  font-size: 14.5px;
+  color: #f3ece2;
+  line-height: 1.25;
+}
+
+.dk-instance {
+  margin-top: 3px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.dk-tag {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: #1b1714;
+  border: 1px solid #322923;
+  color: #bfb3a2;
+  text-transform: none;
+}
+
+.dk-tag-forever {
+  background: rgba(194, 149, 71, 0.14);
+  border-color: rgba(194, 149, 71, 0.45);
+  color: var(--gold);
+}
+
+.dk-tag-raid {
+  background: rgba(153, 27, 27, 0.25);
+  border-color: rgba(185, 28, 28, 0.55);
+  color: #fca5a5;
+}
+
+.dk-count-wrap {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.dk-kills {
+  display: block;
+  font-size: 17px;
+  font-weight: 800;
+  color: #dc2626;
+  line-height: 1.1;
+}
+
+.dk-players {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.dk-bar {
+  height: 3px;
+  background: #1c1815;
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.dk-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #991b1b, #c29547);
+}
+
+/* Klickbara klassfärgade spelarporträtt */
+.kill-avatars {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.kill-avatar {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--cls-color, #6b6157);
+  background: #161310;
+  overflow: hidden;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.kill-avatar:hover {
+  transform: scale(1.18);
+  box-shadow: 0 0 0 2px rgba(194, 149, 71, 0.45);
+  z-index: 2;
+}
+
+.kill-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.kill-avatar-txt {
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--cls-color, #e5ddd1);
+}
+
+.kill-avatar-more {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: #1a1613;
+  border: 1px solid #302822;
+}
+
+/* Karaktärs-Armory: Boss-kills */
+.cm-boss-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.cm-boss-row {
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid #2b241e;
+  border-radius: 3px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cm-boss-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.cm-boss-head strong {
+  color: #f0e8dc;
+}
+
+.cm-boss-inst {
+  display: block;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.cm-boss-count {
+  font-weight: 800;
+  color: #dc2626;
+  font-size: 12.5px;
+  flex-shrink: 0;
+}
+
+.cm-boss-bar {
+  height: 3px;
+  background: #1a1613;
+  overflow: hidden;
+}
+
+.cm-boss-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #991b1b, #c29547);
+}
