@@ -2,6 +2,8 @@
   "use strict";
 
   const HOME_DRAFT_KEY = "nv_home_content_draft_v1";
+  const GH_TOKEN_KEY = "nv_gh_publish_token_v1";
+  const GH_REPO_API = "https://api.github.com/repos/CapoHamilton/Nordensvaktare/contents/home-content.json";
 
   const DEFAULT_HOME_CONTENT = {
     overline: "HORDE • WOW FOREVER EU • SVENSK GUILD",
@@ -273,6 +275,7 @@
 
     document.getElementById("homeDraftBadge")?.classList.toggle("hidden", !homeHasLocalDraft);
     document.getElementById("btnResetHomeDraft")?.classList.toggle("hidden", !homeHasLocalDraft);
+    document.getElementById("btnQuickPublish")?.classList.toggle("hidden", !homeHasLocalDraft);
 
     const ms = gvState.members;
     const statsEl = document.getElementById("homeHeroStats");
@@ -563,6 +566,105 @@
     return row;
   }
 
+  function getSavedGhToken() {
+    try { return (localStorage.getItem(GH_TOKEN_KEY) || "").trim(); } catch (_) { return ""; }
+  }
+
+  function syncTokenUi() {
+    const hasToken = Boolean(getSavedGhToken());
+    document.getElementById("heTokenInputWrap")?.classList.toggle("hidden", hasToken);
+    document.getElementById("heTokenSavedWrap")?.classList.toggle("hidden", !hasToken);
+    const st = document.getElementById("heTokenStatus");
+    if (st) st.textContent = hasToken ? "● Redo att publicera" : "";
+  }
+
+  async function publishHomeToGitHub(data, triggerBtn) {
+    let token = getSavedGhToken();
+    const typed = (document.getElementById("heGhToken")?.value || "").trim();
+    if (!token && typed) {
+      token = typed;
+      try { localStorage.setItem(GH_TOKEN_KEY, token); } catch (_) {}
+      syncTokenUi();
+    }
+    if (!token) {
+      openHomeEditor();
+      syncTokenUi();
+      document.getElementById("heGhToken")?.focus();
+      app()?.showToast("Klistra in din GitHub-token längst ner i redigeraren först!");
+      return;
+    }
+
+    const origLabel = triggerBtn ? triggerBtn.textContent : "";
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = "⏳ Publicerar…";
+    }
+
+    try {
+      const headers = {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+      };
+
+      // 1. Hämta nuvarande sha på home-content.json
+      let sha = null;
+      const getRes = await fetch(`${GH_REPO_API}?t=${Date.now()}`, { headers, cache: "no-store" });
+      if (getRes.ok) {
+        const meta = await getRes.json();
+        sha = meta.sha || null;
+      } else if (getRes.status === 401 || getRes.status === 403) {
+        throw new Error("AUTH");
+      }
+
+      // 2. Skicka uppdaterad home-content.json (UTF-8 -> Base64)
+      const jsonStr = JSON.stringify(data, null, 2) + "\n";
+      const b64 = btoa(unescape(encodeURIComponent(jsonStr)));
+      const body = {
+        message: "Uppdatera Hem-sidan via redigeraren",
+        content: b64,
+        branch: "main",
+      };
+      if (sha) body.sha = sha;
+
+      const putRes = await fetch(GH_REPO_API, {
+        method: "PUT",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+      if (putRes.status === 401 || putRes.status === 403) {
+        throw new Error("AUTH");
+      }
+      if (!putRes.ok) {
+        const errJson = await putRes.json().catch(() => ({}));
+        throw new Error(errJson.message || `HTTP ${putRes.status}`);
+      }
+
+      // 3. Lyckat! Rensa lokalt utkast och uppdatera sidan
+      homeContent = data;
+      homeHasLocalDraft = false;
+      try { localStorage.removeItem(HOME_DRAFT_KEY); } catch (_) {}
+      renderHome();
+      document.getElementById("homeEditModal")?.classList.add("hidden");
+      app()?.showToast("🚀 Publicerat live! Syns för alla i guilden inom ~30 sekunder.");
+    } catch (err) {
+      if (err && err.message === "AUTH") {
+        try { localStorage.removeItem(GH_TOKEN_KEY); } catch (_) {}
+        syncTokenUi();
+        openHomeEditor();
+        document.getElementById("heGhToken")?.focus();
+        app()?.showToast("Ogiltig eller saknad behörighet på GitHub-token (behöver Contents: Read and write).");
+      } else {
+        app()?.showToast(`Kunde inte publicera: ${err.message || "Nätverksfel"}`);
+      }
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = origLabel;
+      }
+    }
+  }
+
   function openHomeEditor() {
     const c = homeContent;
     document.getElementById("heOverline").value = c.overline || "";
@@ -584,6 +686,8 @@
     rList.innerHTML = "";
     (c.rules || []).forEach((r) => rList.appendChild(makeEditorItemRow(r)));
 
+    document.getElementById("heGhToken").value = "";
+    syncTokenUi();
     document.getElementById("homeEditModal").classList.remove("hidden");
   }
 
@@ -1465,27 +1569,39 @@
       try { localStorage.setItem(HOME_DRAFT_KEY, JSON.stringify(homeContent)); } catch (_) {}
       renderHome();
       document.getElementById("homeEditModal").classList.add("hidden");
-      app()?.showToast("Sparade lokalt utkast! Använd Kopiera/Ladda ner JSON för att publicera för alla.");
+      app()?.showToast("Sparade lokalt utkast! Tryck '🚀 Publicera live' när du vill lägga ut för alla.");
+    });
+    document.getElementById("heSaveToken")?.addEventListener("click", () => {
+      const val = (document.getElementById("heGhToken")?.value || "").trim();
+      if (!val) {
+        app()?.showToast("Klistra in din GitHub-token först.");
+        return;
+      }
+      try { localStorage.setItem(GH_TOKEN_KEY, val); } catch (_) {}
+      document.getElementById("heGhToken").value = "";
+      syncTokenUi();
+      app()?.showToast("🔑 GitHub-token sparad lokalt i din webbläsare!");
+    });
+    document.getElementById("heClearToken")?.addEventListener("click", () => {
+      try { localStorage.removeItem(GH_TOKEN_KEY); } catch (_) {}
+      syncTokenUi();
+      app()?.showToast("Tog bort sparad GitHub-token.");
+    });
+    document.getElementById("hePublishLive")?.addEventListener("click", (e) => {
+      const data = collectHomeEditorData();
+      publishHomeToGitHub(data, e.currentTarget);
+    });
+    document.getElementById("btnQuickPublish")?.addEventListener("click", (e) => {
+      publishHomeToGitHub(homeContent, e.currentTarget);
     });
     document.getElementById("heCopyJson")?.addEventListener("click", async () => {
       const jsonStr = JSON.stringify(collectHomeEditorData(), null, 2);
       try {
         await navigator.clipboard.writeText(jsonStr);
-        app()?.showToast("Kopierade home-content.json! Klistra in i GitHub eller skicka i chatten.");
+        app()?.showToast("Kopierade home-content.json!");
       } catch (_) {
-        app()?.showToast("Kunde inte kopiera automatiskt — använd Ladda ner JSON istället.");
+        app()?.showToast("Kunde inte kopiera automatiskt.");
       }
-    });
-    document.getElementById("heDownloadJson")?.addEventListener("click", () => {
-      const jsonStr = JSON.stringify(collectHomeEditorData(), null, 2);
-      const blob = new Blob([jsonStr], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "home-content.json";
-      a.click();
-      URL.revokeObjectURL(url);
-      app()?.showToast("Laddade ner home-content.json!");
     });
     const hem = document.getElementById("homeEditModal");
     if (hem) {
