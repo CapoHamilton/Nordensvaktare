@@ -1759,3 +1759,257 @@ body:not(.is-officer) .officer-only {
   .char-modal-body { grid-template-columns: 1fr; }
   .cm-render-stage { height: 220px; }
 }
+
+
+/* =========================================================
+   RÅ NORDISK HORDE-ESTETIK (SMIDESJÄRN, ASKA & OXBLOD)
+   ========================================================= */
+.guild-page,
+.workspace {
+  position: relative;
+  z-index: 1;
+}
+
+/* Skarpa versal-flikar med understrykning istället för bubbel-piller */
+.main-tabs {
+  background: transparent;
+  border: none;
+  padding: 0;
+  gap: 2px;
+  border-radius: 0;
+}
+
+.tab-btn {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 9px 14px;
+  border-radius: 2px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+}
+
+.tab-btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.tab-btn.active {
+  color: #f4ead6;
+  background: linear-gradient(180deg, rgba(153, 27, 27, 0.16), rgba(153, 27, 27, 0.04));
+  border-bottom: 2px solid var(--gold);
+  box-shadow: none;
+}
+
+.tab-badge {
+  border-radius: 2px;
+  background: var(--horde);
+  color: #f4ead6;
+}
+
+/* Matta, råa knappar utan neon-glow */
+.btn-primary {
+  background: linear-gradient(180deg, #8c1c18, #631210) !important;
+  border: 1px solid #a8332d !important;
+  color: #f4ead6 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  font-weight: 700;
+}
+
+.btn-primary:hover {
+  background: linear-gradient(180deg, #a3211c, #731512) !important;
+}
+
+.btn-discord {
+  background: linear-gradient(180deg, #3c4578, #2a3054) !important;
+  border: 1px solid #5965a8 !important;
+  color: #eceff9 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  font-size: 12px;
+}
+
+.btn-publish {
+  background: linear-gradient(180deg, #245c3c, #19422b) !important;
+  border: 1px solid #3c8a5c !important;
+  color: #e6f5ec !important;
+  box-shadow: none !important;
+}
+
+.btn-secondary {
+  background: #1a1613 !important;
+  border: 1px solid var(--border-hi) !important;
+  color: var(--text) !important;
+}
+
+.btn-secondary:hover {
+  border-color: var(--gold) !important;
+}
+
+/* Skarpa ramar & fantasy-typografi på Hem */
+.home-hero {
+  border-radius: 4px;
+  border: 1px solid #3e3124;
+  border-top: 2px solid var(--gold);
+  background:
+    linear-gradient(95deg, rgba(9, 8, 7, 0.95) 0%, rgba(12, 10, 9, 0.82) 50%, rgba(12, 10, 9, 0.32) 100%),
+    linear-gradient(180deg, rgba(9, 8, 7, 0.18) 0%, rgba(9, 8, 7, 0.92) 100%),
+    url("assets/nv-hero-bg.jpg") center right / cover no-repeat;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+}
+
+.home-crest-wrap {
+  border-radius: 4px;
+  border: 2px solid #755b33;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85);
+}
+
+.home-overline {
+  color: var(--gold);
+  letter-spacing: 2px;
+  font-size: 10.5px;
+}
+
+.home-title {
+  font-family: var(--font-display);
+  font-size: 31px;
+  letter-spacing: 0.8px;
+  color: #f0e7d8;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+}
+
+.home-title span {
+  color: #c9362e;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+}
+
+.home-lead {
+  color: #cfc5b8;
+}
+
+.hero-stat-box {
+  border-radius: 3px;
+  background: rgba(12, 10, 9, 0.82);
+  border: 1px solid #2e261f;
+  border-top: 2px solid #594529;
+  backdrop-filter: none;
+}
+
+.hero-stat-box strong {
+  font-family: var(--font-display);
+  color: #f2e8d7;
+}
+
+.gv-card,
+.home-showcase,
+.guild-controls,
+.kpi-card,
+.recipe-card,
+.crafter-card {
+  border-radius: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.gv-card h3,
+.home-showcase-head h3,
+.section-heading {
+  font-family: var(--font-display);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  font-size: 14px;
+  color: #e8dcc8;
+}
+
+.pillar-item,
+.rule-item,
+.officer-card {
+  border-radius: 3px;
+  background: #0d0b0a;
+  border: 1px solid #26201b;
+}
+
+.rule-num {
+  font-family: var(--font-display);
+  color: #8f6e39;
+}
+
+/* Råare Player Cards & Hjälte-kort */
+.p-card,
+.hero-mini-card {
+  border-radius: 4px;
+  border: 1px solid #2c2520;
+  background: #12100e;
+}
+
+.p-card:hover,
+.hero-mini-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.72);
+}
+
+.p-card-art,
+.hero-mini-art {
+  background:
+    radial-gradient(ellipse at 50% 42%, color-mix(in srgb, var(--cls-color, #8c1d18) 18%, transparent), transparent 62%),
+    linear-gradient(175deg, #161311 0%, #090807 88%);
+  border-bottom: 1px solid #302822;
+}
+
+.p-name,
+.hero-mini-name {
+  font-family: var(--font-display);
+  letter-spacing: 0.4px;
+}
+
+.p-lvl-badge {
+  border-radius: 2px;
+  background: rgba(12, 10, 9, 0.9);
+  border: 1px solid #4a3d30;
+}
+
+.p-lvl-badge.is-60 {
+  background: linear-gradient(180deg, #b88b3a, #7d5b20);
+  border-color: #d9b26a;
+  box-shadow: none;
+}
+
+.p-art-rank,
+.p-prof-tag,
+.sort-pill,
+.prof-chip,
+.showcase-page-pill,
+.hero-award-badge,
+.raid-sync-status,
+.maker-pill {
+  border-radius: 2px;
+}
+
+.hero-award-badge {
+  background: rgba(10, 9, 8, 0.92);
+  border: 1px solid #634d2a;
+  border-left: 3px solid var(--gold);
+  backdrop-filter: none;
+}
+
+.hero-award-title {
+  color: #e6c47a;
+}
+
+.bar-fill {
+  background: linear-gradient(90deg, #7a1814, #b88b3a);
+}
+
+.modal {
+  border-radius: 4px !important;
+  border: 1px solid #4a3c2f !important;
+  background: #12100e !important;
+}
