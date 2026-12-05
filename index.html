@@ -66,6 +66,7 @@
     <div class="home-edit-topbar">
       <span class="home-draft-badge hidden" id="homeDraftBadge">✏️ Lokalt utkast aktivt (syns bara för dig tills du publicerar)</span>
       <div class="home-edit-actions">
+        <button type="button" class="btn btn-xs btn-publish hidden" id="btnQuickPublish" title="Publicera ditt lokala utkast direkt till hemsidan för alla">🚀 Publicera live</button>
         <button type="button" class="btn btn-xs btn-secondary" id="btnEditHome">✏️ Redigera texter</button>
         <button type="button" class="btn btn-xs btn-ghost hidden" id="btnResetHomeDraft" title="Återställ till publicerade texter">↺ Återställ</button>
       </div>
@@ -338,15 +339,36 @@
           <label>Regelrubrik <input type="text" id="heRulesTitle" /></label>
           <div id="heRulesList" class="he-dynamic-list"></div>
         </div>
+        <div class="he-section he-publish-box">
+          <div class="he-list-head">
+            <h4>🚀 Publicera direkt till hemsidan (GitHub)</h4>
+            <span class="he-token-status" id="heTokenStatus"></span>
+          </div>
+          <div id="heTokenInputWrap" class="he-token-wrap">
+            <p class="muted" style="margin:0 0 6px;font-size:12px">
+              För att publicera ändringar för alla besökare: klistra in din GitHub Fine-Grained Token (sparas bara i din webbläsare).
+              <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer" style="color:var(--gold)">Skapa token här →</a>
+              <span style="opacity:0.8"> (Välj endast repo <code>Nordensvaktare</code> → Repository permissions → <b>Contents: Read and write</b>)</span>
+            </p>
+            <div class="he-token-row">
+              <input type="password" id="heGhToken" placeholder="github_pat_..." autocomplete="off" />
+              <button type="button" class="btn btn-xs btn-secondary" id="heSaveToken">Spara token</button>
+            </div>
+          </div>
+          <div id="heTokenSavedWrap" class="he-token-saved hidden">
+            <span class="muted">🔑 GitHub-token sparad lokalt i din webbläsare. Tryck <b>Publicera live</b> nedan när du är klar!</span>
+            <button type="button" class="btn btn-xs btn-ghost" id="heClearToken">Byt / ta bort token</button>
+          </div>
+        </div>
       </div>
       <div class="modal-footer home-edit-footer">
         <div class="he-footer-left">
           <button type="button" class="btn btn-secondary" id="heCopyJson" title="Kopiera home-content.json till urklipp">📋 Kopiera JSON</button>
-          <button type="button" class="btn btn-secondary" id="heDownloadJson" title="Ladda ner home-content.json">⬇ Ladda ner JSON</button>
+          <button type="button" class="btn btn-secondary" id="heSaveLocal" title="Spara lokalt utkast i din webbläsare">💾 Spara utkast</button>
         </div>
         <div class="he-footer-right">
           <button type="button" class="btn btn-ghost" data-close="homeEditModal">Avbryt</button>
-          <button type="button" class="btn btn-primary" id="heSaveLocal">💾 Spara &amp; Förhandsgranska</button>
+          <button type="button" class="btn btn-publish" id="hePublishLive">🚀 Publicera live</button>
         </div>
       </div>
     </div>
