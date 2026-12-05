@@ -345,6 +345,11 @@
     return new Date(iso).toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
   }
 
+  function statVal(m, key) {
+    const v = m && m.details && m.details.statistics && m.details.statistics.values && m.details.statistics.values[key];
+    return typeof v === "number" ? v : (Number(v) || 0);
+  }
+
   function buildHeroAwardsPool(members) {
     const withRender = members.filter((m) => m.details && m.details.render && m.details.render.main);
     if (!withRender.length) return [];
@@ -358,6 +363,14 @@
       awards.push({ member: m, title, detail });
     };
 
+    const pickTop = (getter, title, fmtDetail, minVal = 1) => {
+      const sorted = [...withRender]
+        .map((m) => ({ m, val: getter(m) }))
+        .filter((x) => x.val >= minVal && !usedNames.has(x.m.name))
+        .sort((a, b) => b.val - a.val);
+      if (sorted[0]) addAward(sorted[0].m, title, fmtDetail(sorted[0].val, sorted[0].m));
+    };
+
     // 1. Först till 60 — Topp 5
     const ding60 = getDing60List(withRender);
     const medals = ["🥇", "🥈", "🥉", "⚡", "⚡"];
@@ -366,7 +379,7 @@
       addAward(e.member, label, `Dingade ${formatShortSvDate(e.date)}`);
     });
 
-    // 2. Bäst gear (flest Epics + Rares) — Topp 3
+    // 2. Bäst gear (flest Epics + Rares)
     const byGear = [...withRender]
       .map((m) => {
         const eq = (m.details && m.details.equipment) || [];
@@ -376,84 +389,57 @@
       })
       .filter((x) => x.score >= 8)
       .sort((a, b) => b.score - a.score);
-    byGear.slice(0, 4).forEach((x, idx) => {
-      addAward(x.m, idx === 0 ? "💎 Bäst gear" : "💎 Topp-gear", `${x.epics} Epic, ${x.rares} Rare`);
+    byGear.slice(0, 2).forEach((x, idx) => {
+      addAward(x.m, idx === 0 ? "💎 Bäst gear" : "💎 Gear-guden", `${x.epics} Epic, ${x.rares} Rare`);
     });
 
-    // 3. Högst aktivitet senaste 14 dagarna (flest nya achievements på 14d)
+    // 3. PvP-GUD, BG-Kungen & Duellmästaren
+    pickTop((m) => Math.max((m.details && m.details.honorableKills) || 0, statVal(m, "Total Honorable Kills")), "⚔️ PvP-GUD", (v) => `${v.toLocaleString("sv-SE")} PvP-kills`, 10);
+    pickTop((m) => statVal(m, "Battlegrounds won"), "🚩 BG-Kungen", (v) => `${v} vunna Battlegrounds`, 1);
+    pickTop((m) => statVal(m, "Duels won"), "🤺 Duellmästaren", (v) => `${v} vunna dueller`, 1);
+
+    // 4. Flest deaths, Mest campad & Roliga dödsfall (Hall of Shame!)
+    pickTop((m) => statVal(m, "Total deaths"), "💀 Gravstenssamlaren", (v) => `${v.toLocaleString("sv-SE")} deaths!`, 5);
+    pickTop((m) => statVal(m, "Times camped"), "⛺ Camp-magneten", (v) => `Campad ${v} gånger`, 5);
+    pickTop((m) => statVal(m, "Deaths from falling"), "🪂 Tyngdlagens Offer", (v) => `${v} fall-dödsfall`, 2);
+    pickTop((m) => statVal(m, "Deaths from fire and lava"), "🔥 Står i elden", (v) => `${v} eld/lava-dödsfall`, 2);
+
+    // 5. Mob-slaktaren, Ekorr-dräparen, Mounts & Pets
+    pickTop((m) => statVal(m, "Creatures killed"), "👹 Mob-slaktaren", (v) => `${v.toLocaleString("sv-SE")} mobs dödade`, 100);
+    pickTop((m) => (m.details && m.details.mounts) || 0, "🐴 Stallmästaren", (v) => `${v} olika mounts`, 1);
+    pickTop((m) => (m.details && m.details.pets) || 0, "🐾 Zookötaren", (v) => `${v} olika pets`, 1);
+    pickTop((m) => statVal(m, "Critters killed"), "🐿️ Ekorr-dräparen", (v) => `${v.toLocaleString("sv-SE")} critters dödade`, 5);
+
+    // 6. Aktivast senaste 14d, Quests & Crafting
     const cutoff14 = Date.now() - 14 * 86400000;
-    const byAct14 = [...withRender]
-      .map((m) => {
-        const list = (m.details && m.details.achievements && m.details.achievements.list) || [];
-        const recent = list.filter((a) => a.date && new Date(a.date).getTime() >= cutoff14).length;
-        return { m, recent };
-      })
-      .filter((x) => x.recent >= 3)
-      .sort((a, b) => b.recent - a.recent);
-    byAct14.slice(0, 4).forEach((x) => {
-      addAward(x.m, "🔥 Aktivast (14d)", `${x.recent} nya framsteg`);
-    });
+    pickTop((m) => {
+      const list = (m.details && m.details.achievements && m.details.achievements.list) || [];
+      return list.filter((a) => a.date && new Date(a.date).getTime() >= cutoff14).length;
+    }, "🔥 Aktivast (14d)", (v) => `${v} nya framsteg på 14d`, 3);
+    pickTop((m) => (m.details && m.details.questsCompleted) || 0, "📜 Quest-Maskinen", (v) => `${v.toLocaleString("sv-SE")} klara quests`, 20);
+    pickTop((m) => recipeCountFor(m), "📖 Mäster-crafter", (v) => `${v} kända recept`, 40);
 
-    // 4. Flest klara quests
-    const byQuests = [...withRender]
-      .map((m) => ({ m, val: (m.details && m.details.questsCompleted) || 0 }))
-      .filter((x) => x.val > 0)
-      .sort((a, b) => b.val - a.val);
-    byQuests.slice(0, 3).forEach((x, idx) => {
-      addAward(x.m, idx === 0 ? "📜 Quest-kung" : "📜 Flest quests", `${x.val.toLocaleString("sv-SE")} klara`);
-    });
+    // 7. Loot-Goblin, Lila Magneten & Stats-rekord
+    pickTop((m) => statVal(m, "Need rolls made on loot"), "🎲 Loot-Goblin", (v) => `${v} Need-rolls`, 10);
+    pickTop((m) => statVal(m, "Epic items looted"), "💜 Lila Magneten", (v) => `${v} lootade Epics`, 1);
+    pickTop((m) => (m.details && m.details.stats && m.details.stats.health) || 0, "❤️ Tank-kolossen", (v) => `${v.toLocaleString("sv-SE")} HP`, 1000);
+    pickTop((m) => (m.details && m.details.stats && m.details.stats.spellPower) || 0, "✨ Trollkarlskungen", (v) => `${v} Spell Power`, 20);
+    pickTop((m) => (m.details && m.details.stats && m.details.stats.attackPower) || 0, "💪 Muskelberget", (v) => `${v} Attack Power`, 100);
 
-    // 5. Flest kända recept
-    const byRecipes = [...withRender]
-      .map((m) => ({ m, val: recipeCountFor(m) }))
-      .filter((x) => x.val >= 50)
-      .sort((a, b) => b.val - a.val);
-    byRecipes.slice(0, 3).forEach((x, idx) => {
-      addAward(x.m, idx === 0 ? "📖 Mäster-crafter" : "📖 Flest recept", `${x.val} kända recept`);
-    });
+    // 8. Vardags-guldkorn (Fisk, Mat, Dryck, Kramar, Hearthstone, Potions, Bandage, Quests övergivna)
+    pickTop((m) => statVal(m, "Fish caught"), "🎣 Storfiskaren", (v) => `${v.toLocaleString("sv-SE")} fiskar fångade`, 10);
+    pickTop((m) => statVal(m, "Beverages consumed"), "🍺 Törstigast i Horde", (v) => `${v.toLocaleString("sv-SE")} drycker svepta`, 20);
+    pickTop((m) => statVal(m, "Food eaten"), "🍖 Buffé-kungen", (v) => `${v.toLocaleString("sv-SE")} måltider`, 20);
+    pickTop((m) => statVal(m, "Number of hugs"), "🤗 Guildens Kramgoaste", (v) => `${v} kramar utdelade`, 1);
+    pickTop((m) => statVal(m, "Number of times hearthed"), "🏠 Hemlängtan", (v) => `Hearthstone ${v} gånger`, 10);
+    pickTop((m) => statVal(m, "Health potions consumed"), "🧪 Potion-missbrukaren", (v) => `${v} Health Potions`, 10);
+    pickTop((m) => statVal(m, "Bandages used"), "🩹 Fältläkaren", (v) => `${v} bandage lagda`, 10);
+    pickTop((m) => statVal(m, "Resurrected by priests"), "👼 Prästens Favorit", (v) => `Ressad ${v} gånger`, 3);
+    pickTop((m) => statVal(m, "Quests abandoned"), "🗑️ \"Orkar inte\"-priset", (v) => `${v} övergivna quests`, 5);
+    pickTop((m) => statVal(m, "Duels lost"), "🤕 Stora Strykpåsen", (v) => `${v} förlorade dueller`, 2);
+    pickTop((m) => (m.details && m.details.achievements && m.details.achievements.total) || 0, "🏅 Achievement-jägaren", (v) => `${v} achievements`, 5);
 
-    // 6. Flest Honorable Kills
-    const byHk = [...withRender]
-      .map((m) => ({ m, val: (m.details && m.details.honorableKills) || 0 }))
-      .filter((x) => x.val >= 10)
-      .sort((a, b) => b.val - a.val);
-    byHk.slice(0, 3).forEach((x, idx) => {
-      addAward(x.m, idx === 0 ? "⚔️ PvP-veteran" : "⚔️ Flest HKs", `${x.val.toLocaleString("sv-SE")} Honorable Kills`);
-    });
-
-    // 7. Högst HP, Spell Power, Attack Power
-    const byHp = [...withRender].sort((a, b) => ((b.details.stats && b.details.stats.health) || 0) - ((a.details.stats && a.details.stats.health) || 0));
-    if (byHp[0] && byHp[0].details.stats && byHp[0].details.stats.health) {
-      addAward(byHp[0], "❤️ Högst HP", `${byHp[0].details.stats.health.toLocaleString("sv-SE")} HP`);
-    }
-    const bySp = [...withRender].sort((a, b) => ((b.details.stats && b.details.stats.spellPower) || 0) - ((a.details.stats && a.details.stats.spellPower) || 0));
-    if (bySp[0] && bySp[0].details.stats && bySp[0].details.stats.spellPower) {
-      addAward(bySp[0], "✨ Högst Spell Power", `${bySp[0].details.stats.spellPower} SP`);
-    }
-    const byAp = [...withRender].sort((a, b) => ((b.details.stats && b.details.stats.attackPower) || 0) - ((a.details.stats && a.details.stats.attackPower) || 0));
-    if (byAp[0] && byAp[0].details.stats && byAp[0].details.stats.attackPower) {
-      addAward(byAp[0], "💪 Högst Attack Power", `${byAp[0].details.stats.attackPower} AP`);
-    }
-
-    // 8. Flest Achievements
-    const byAch = [...withRender]
-      .map((m) => ({ m, val: (m.details && m.details.achievements && m.details.achievements.total) || 0 }))
-      .filter((x) => x.val > 0)
-      .sort((a, b) => b.val - a.val);
-    if (byAch[0]) addAward(byAch[0].m, "🏅 Achievement-jägare", `${byAch[0].val} achievements`);
-
-    // 9. Roliga bonusutmärkelser från in-game statistics
-    const statVal = (m, key) => ((m.details && m.details.statistics && m.details.statistics.values && m.details.statistics.values[key]) || 0);
-    const byCamped = [...withRender].sort((a, b) => statVal(b, "Times camped") - statVal(a, "Times camped"));
-    if (byCamped[0] && statVal(byCamped[0], "Times camped") > 0) {
-      addAward(byCamped[0], "💀 Mest campad", `${statVal(byCamped[0], "Times camped")} gånger`);
-    }
-    const byPots = [...withRender].sort((a, b) => statVal(b, "Health potions consumed") - statVal(a, "Health potions consumed"));
-    if (byPots[0] && statVal(byPots[0], "Health potions consumed") > 0) {
-      addAward(byPots[0], "🧪 Potion-älskare", `${statVal(byPots[0], "Health potions consumed")} Health Pots`);
-    }
-
-    // 10. Först till 60 i sin klass (för kvarvarande klasser)
+    // 9. Först till 60 i sin klass (för kvarvarande klasser)
     for (const e of ding60) {
       if (e.classFirst) {
         addAward(e.member, `👑 Första 60 ${e.member.className}`, `Dingade ${formatShortSvDate(e.date)}`);
@@ -1284,18 +1270,20 @@
       }
     }
 
-    // Topplistor
+    // Topplistor (Hall of Fame & Hall of Shame)
     const boards = [
-      { title: "⚔️ Flest Honorable Kills", get: (m) => (m.details && m.details.honorableKills) || 0, fmt: (v) => v.toLocaleString("sv-SE") },
-      { title: "📜 Flest Quests", get: (m) => (m.details && m.details.questsCompleted) || 0, fmt: (v) => v.toLocaleString("sv-SE") },
-      { title: "❤️ Högst HP", get: (m) => (m.details && m.details.stats && m.details.stats.health) || 0, fmt: (v) => `${v.toLocaleString("sv-SE")} HP` },
-      { title: "✨ Högst Spell Power", get: (m) => (m.details && m.details.stats && m.details.stats.spellPower) || 0, fmt: (v) => `${v} SP` },
-      { title: "💪 Högst Attack Power", get: (m) => (m.details && m.details.stats && m.details.stats.attackPower) || 0, fmt: (v) => `${v} AP` },
-      {
-        title: "📖 Flest kända recept",
-        get: (m) => ((m.details && m.details.professions) || []).reduce((s, p) => s + ((p.known && p.known.length) || p.recipes || 0), 0),
-        fmt: (v) => `${v} st`,
-      },
+      { title: "⚔️ PvP-GUD (Honorable Kills)", get: (m) => Math.max((m.details && m.details.honorableKills) || 0, statVal(m, "Total Honorable Kills")), fmt: (v) => v.toLocaleString("sv-SE") },
+      { title: "🚩 BG-Kungen (Vunna BGs)", get: (m) => statVal(m, "Battlegrounds won"), fmt: (v) => `${v} vinster` },
+      { title: "🤺 Duellmästaren (Vunna dueller)", get: (m) => statVal(m, "Duels won"), fmt: (v) => `${v} st` },
+      { title: "👹 Mob-slaktaren (Mobs dödade)", get: (m) => statVal(m, "Creatures killed"), fmt: (v) => v.toLocaleString("sv-SE") },
+      { title: "💀 Gravstenssamlaren (Flest deaths)", get: (m) => statVal(m, "Total deaths"), fmt: (v) => `${v.toLocaleString("sv-SE")} deaths` },
+      { title: "⛺ Camp-magneten (Mest campad)", get: (m) => statVal(m, "Times camped"), fmt: (v) => `${v} ggr` },
+      { title: "🐴 Stallmästaren (Flest mounts)", get: (m) => (m.details && m.details.mounts) || 0, fmt: (v) => `${v} st` },
+      { title: "🐾 Zookötaren (Flest pets)", get: (m) => (m.details && m.details.pets) || 0, fmt: (v) => `${v} st` },
+      { title: "🎲 Loot-Goblin (Flest Need-rolls)", get: (m) => statVal(m, "Need rolls made on loot"), fmt: (v) => `${v} rolls` },
+      { title: "📜 Quest-Maskinen (Klara quests)", get: (m) => (m.details && m.details.questsCompleted) || 0, fmt: (v) => v.toLocaleString("sv-SE") },
+      { title: "📖 Mäster-crafter (Kända recept)", get: (m) => recipeCountFor(m), fmt: (v) => `${v} st` },
+      { title: "🎣 Storfiskaren (Fångade fiskar)", get: (m) => statVal(m, "Fish caught"), fmt: (v) => `${v.toLocaleString("sv-SE")} st` },
     ];
 
     const lbWrap = document.getElementById("gvLeaderboards");
