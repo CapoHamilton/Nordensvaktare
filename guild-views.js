@@ -236,7 +236,7 @@
 
   // === FLIKBYTARE ===
   function switchTab(tabName, updateHash = true) {
-    const valid = ["home", "roster", "planner", "stats", "crafting"];
+    const valid = ["home", "roster", "planner", "stats"];
     const target = valid.includes(tabName) ? tabName : "home";
 
     if (target === "planner" && !isOfficerLoggedIn()) {
@@ -413,12 +413,12 @@
       const total = ms.length;
       const lv60 = ms.filter((m) => (Number(m.level) || 0) >= 60).length;
       const active7d = ms.filter((m) => isActiveWithinDays(m.details && m.details.lastLogin, 7)).length;
-      const recipes = gvState.recipeIndex.length;
+      const totalHk = ms.reduce((s, m) => s + Math.max((m.details && m.details.honorableKills) || 0, statVal(m, "Total Honorable Kills")), 0);
       statsEl.innerHTML = `
         <div class="hero-stat-box"><span>Medlemmar</span><strong>${total}</strong><small>Horde • EU</small></div>
         <div class="hero-stat-box"><span>Level 60</span><strong>${lv60}</strong><small>Redo för raids</small></div>
         <div class="hero-stat-box"><span>Aktiva (7d)</span><strong>${active7d}</strong><small>Levande guild</small></div>
-        <div class="hero-stat-box"><span>Guild-recept</span><strong>${recipes}</strong><small>I Crafting-fliken</small></div>
+        <div class="hero-stat-box"><span>Honorable Kills</span><strong>${totalHk.toLocaleString("sv-SE")}</strong><small>Totalt i guilden</small></div>
       `;
     }
 
@@ -1358,7 +1358,7 @@
           return `<div class="cm-prof-row">
             <div class="cm-prof-head"><strong>${esc(p.name)}</strong><span>${p.skill || 0} / ${p.max || 300}</span></div>
             <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
-            ${recCount ? `<button type="button" class="cm-prof-link" data-jump-prof="${esc(p.name)}">${recCount} kända recept →</button>` : ""}
+            ${recCount ? `<div class="muted" style="font-size:11px;margin-top:4px">${recCount} kända recept</div>` : ""}
           </div>`;
         }).join("")}</div>`
       : `<div class="muted">Inga yrken registrerade.</div>`;
@@ -1972,10 +1972,10 @@
     updatePlannerBadge();
   }
 
-  // Välj startflik baserat på URL-hash (#comp= -> Raid Planner, annars #roster/#planner/#stats/#crafting eller default #home)
+  // Välj startflik baserat på URL-hash (#comp= -> Raid Planner, annars #roster/#planner/#stats eller default #home)
   if (location.hash.startsWith("#comp=")) {
     switchTab("planner", false);
-  } else if (["#home", "#roster", "#planner", "#stats", "#crafting"].includes(location.hash)) {
+  } else if (["#home", "#roster", "#planner", "#stats"].includes(location.hash)) {
     switchTab(location.hash.slice(1), false);
   } else {
     switchTab("home", false);
