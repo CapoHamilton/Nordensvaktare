@@ -538,7 +538,9 @@
     pickTop((m) => statVal(m, "Total deaths from other players"), "🪦 PvP-Martyren", (v) => `${v.toLocaleString("sv-SE")} PvP-deaths`, 5);
     pickTop((m) => statVal(m, "Times camped"), "⛺ Lägerelds-kungen", (v) => `Vilat vid tält ${v} ggr`, 5);
     pickTop((m) => statVal(m, "Deaths from falling"), "🪂 Tyngdlagens Offer", (v) => `${v} fall-dödsfall`, 2);
+    pickTop((m) => statVal(m, "Deaths from drowning"), "🫧 Glömde andas", (v) => `${v} drunkningar`, 1);
     pickTop((m) => statVal(m, "Deaths from fire and lava"), "🔥 Står i elden", (v) => `${v} eld/lava-dödsfall`, 2);
+    pickTop((m) => statVal(m, "Deaths from fatigue"), "🏊 Simmade till nästa expansion", (v) => `${v} fatigue-deaths`, 1);
 
     // 5. Mob-slaktaren, Ekorr-dräparen, Mounts & Pets
     pickTop((m) => statVal(m, "Creatures killed"), "👹 Mob-slaktaren", (v) => `${v.toLocaleString("sv-SE")} mobs dödade`, 100);
@@ -567,10 +569,21 @@
     pickTop((m) => statVal(m, "Beverages consumed"), "🍺 Törstigast i Horde", (v) => `${v.toLocaleString("sv-SE")} drycker svepta`, 20);
     pickTop((m) => statVal(m, "Food eaten"), "🍖 Buffé-kungen", (v) => `${v.toLocaleString("sv-SE")} måltider`, 20);
     pickTop((m) => statVal(m, "Number of hugs"), "🤗 Guildens Kramgoaste", (v) => `${v} kramar utdelade`, 1);
+    pickTop((m) => statVal(m, "Total waves"), "👋 Guildens Trevligaste", (v) => `${v} /wave utdelade`, 3);
+    pickTop((m) => statVal(m, "Total times LOL'd"), "😂 Humörspridaren", (v) => `${v} /lol i chatten`, 3);
+    pickTop((m) => statVal(m, "Total facepalms"), "🤦 Facepalm-priset", (v) => `${v} /facepalm`, 1);
     pickTop((m) => statVal(m, "Number of times hearthed"), "🏠 Hemlängtan", (v) => `Hearthstone ${v} gånger`, 10);
+    pickTop((m) => statVal(m, "Summons accepted"), "🌀 \"Kan nån summona?\"", (v) => `${v} summons accepterade`, 3);
+    pickTop((m) => statVal(m, "Mage Portals taken"), "🚪 Portal-snyltaren", (v) => `${v} mage-portaler`, 5);
+    pickTop((m) => statVal(m, "Flight paths taken"), "🦅 AFK på Wyvern", (v) => `${v} flygturer`, 20);
     pickTop((m) => statVal(m, "Health potions consumed"), "🧪 Potion-missbrukaren", (v) => `${v} Health Potions`, 10);
-    pickTop((m) => statVal(m, "Bandages used"), "🩹 Fältläkaren", (v) => `${v} bandage lagda`, 10);
+    pickTop((m) => statVal(m, "Mana potions consumed"), "💧 OOM-Mästaren", (v) => `${v} Mana Potions`, 10);
+    pickTop((m) => statVal(m, "Elixirs consumed"), "⚗️ Apotekets Bästa Kund", (v) => `${v} elixirs svepta`, 10);
+    pickTop((m) => statVal(m, "Bandages used"), "🩹 Litar inte på Healers", (v) => `${v} bandage lagda`, 10);
     pickTop((m) => statVal(m, "Resurrected by priests"), "👼 Prästens Favorit", (v) => `Ressad ${v} gånger`, 3);
+    pickTop((m) => statVal(m, "Resurrected by soulstones"), "🟣 Katt med nio liv", (v) => `${v} soulstone-ressar`, 2);
+    pickTop((m) => statVal(m, "Items disenchanted"), "✨ Skrot-handlaren", (v) => `${v} items disenchantade`, 20);
+    pickTop((m) => statVal(m, "Greed rolls made on loot"), "💰 Snällaste Rollaren", (v) => `${v} Greed-rolls`, 10);
     pickTop((m) => statVal(m, "Quests abandoned"), "🗑️ \"Orkar inte\"-priset", (v) => `${v} övergivna quests`, 5);
     pickTop((m) => statVal(m, "Duels lost"), "🤕 Stora Strykpåsen", (v) => `${v} förlorade dueller`, 2);
     pickTop((m) => (m.details && m.details.achievements && m.details.achievements.total) || 0, "🏅 Achievement-jägaren", (v) => `${v} achievements`, 5);
