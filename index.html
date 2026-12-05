@@ -23,7 +23,7 @@
     <nav class="main-tabs" id="mainTabs" aria-label="Huvudnavigering">
       <button class="tab-btn active" data-tab="home">🏠 Hem</button>
       <button class="tab-btn" data-tab="roster">🛡️ Spelare</button>
-      <button class="tab-btn" data-tab="planner">⚔️ Raid Planner <span class="tab-badge hidden" id="plannerTabBadge">0</span></button>
+      <button class="tab-btn" data-tab="planner" id="tabBtnPlanner"><span id="plannerLockIcon">🔒</span> Raid Planner <span class="tab-badge officer-only hidden" id="plannerTabBadge">0</span></button>
       <button class="tab-btn" data-tab="stats">📊 Statistik</button>
       <button class="tab-btn" data-tab="crafting">🔨 Crafting</button>
     </nav>
@@ -54,16 +54,20 @@
         <button class="btn btn-secondary" id="btnShare" title="Kopiera delbar länk med hela uppställningen">
           🔗 Dela länk
         </button>
+        <span class="raid-sync-status" id="raidSyncStatus" title="Synkstatus för delad raid comp">☁️ Redo</span>
       </div>
       <button class="btn btn-ghost" id="btnRefresh" title="Hämta senaste rostern från nordensvaktare.json">
         ↻ Uppdatera
+      </button>
+      <button class="btn btn-ghost btn-officer-auth" id="btnOfficerAuth" title="Logga in / ut som Officer">
+        🔒 Officer
       </button>
     </div>
   </header>
 
   <!-- FLIK 0: HEM / PRESENTATION, REGLER & DISCORD -->
   <section class="tab-view guild-page" id="tab-home">
-    <div class="home-edit-topbar">
+    <div class="home-edit-topbar officer-only">
       <span class="home-draft-badge hidden" id="homeDraftBadge">✏️ Lokalt utkast aktivt (syns bara för dig tills du publicerar)</span>
       <div class="home-edit-actions">
         <button type="button" class="btn btn-xs btn-publish hidden" id="btnQuickPublish" title="Publicera ditt lokala utkast direkt till hemsidan för alla">🚀 Publicera live</button>
@@ -284,11 +288,36 @@
           <span class="muted" id="cmSubtitle"></span>
         </div>
         <div class="char-modal-head-actions">
-          <button class="btn btn-xs btn-primary" id="cmToggleSignup">+ Anmäl till Raid</button>
+          <button class="btn btn-xs btn-primary officer-only" id="cmToggleSignup">+ Anmäl till Raid</button>
           <button class="btn btn-xs btn-ghost" data-close="charModal">✕</button>
         </div>
       </div>
       <div class="char-modal-body" id="cmBody"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Officers-inloggning -->
+  <div class="modal-backdrop hidden" id="officerLoginModal">
+    <div class="modal officer-login-modal">
+      <div class="modal-header">
+        <h3>🔒 Officers-inloggning</h3>
+        <button class="btn btn-xs btn-ghost" data-close="officerLoginModal">✕</button>
+      </div>
+      <form id="officerLoginForm">
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:10px">
+          <p class="muted" style="margin:0">Ange Nordens Väktares officers-lösenord för att låsa upp <b>Raid Plannern</b> och <b>redigeringsläget</b>.</p>
+          <input type="password" id="officerPasswordInput" class="gv-search" placeholder="Lösenord…" autocomplete="current-password" required />
+          <label class="chip-toggle" style="width:fit-content">
+            <input type="checkbox" id="officerRemember" checked />
+            <span>Håll mig inloggad i denna webbläsare</span>
+          </label>
+          <div class="officer-login-error hidden" id="officerLoginError">Fel lösenord. Försök igen!</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="officerLoginModal">Avbryt</button>
+          <button type="submit" class="btn btn-primary">🔓 Logga in</button>
+        </div>
+      </form>
     </div>
   </div>
 
