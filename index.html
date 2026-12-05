@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Cinzel:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css?v=9" />
-  <link rel="stylesheet" href="guild-views.css?v=11" />
+  <link rel="stylesheet" href="guild-views.css?v=12" />
 </head>
 <body>
   <header class="topbar">
@@ -26,6 +26,7 @@
     <nav class="main-tabs" id="mainTabs" aria-label="Huvudnavigering">
       <button class="tab-btn active" data-tab="home">Hem</button>
       <button class="tab-btn" data-tab="roster">Spelare</button>
+      <button class="tab-btn" data-tab="kills">Kill-list</button>
       <button class="tab-btn" data-tab="planner" id="tabBtnPlanner"><span id="plannerLockIcon">🔒</span> Raid Planner <span class="tab-badge officer-only hidden" id="plannerTabBadge">0</span></button>
       <button class="tab-btn" data-tab="stats">Statistik</button>
     </nav>
@@ -281,6 +282,41 @@
     <div class="leaderboards-grid" id="gvLeaderboards"></div>
   </section>
 
+  <!-- FLIK 4: KILL-LIST (VERIFIERADE RAIDS & AVKLARADE DUNGEONS) -->
+  <section class="tab-view guild-page hidden" id="tab-kills">
+    <div class="stats-kpi-grid" id="gvKillsKpis"></div>
+
+    <div class="kills-section-head">
+      <div>
+        <h2 class="section-heading" style="margin-top:0">🔥 Verifierade Raids — WoW Forever (Fas 1)</h2>
+        <p class="muted kills-sub">Endast officiellt bekräftade raids i WoW Forever. Status och boss-kills uppdateras automatiskt så fort de loggas i guild-datan.</p>
+      </div>
+    </div>
+    <div class="raids-grid" id="gvRaidsGrid"></div>
+
+    <div class="kills-section-head" style="margin-top:26px">
+      <div>
+        <h2 class="section-heading" style="margin-top:0">💀 Avklarade Dungeons — Boss Kill-list</h2>
+        <p class="muted kills-sub">Live från guildens karaktärsdata. Klicka på en spelares porträtt för att öppna Armory.</p>
+      </div>
+      <div class="kills-controls">
+        <div class="kills-filter-chips" id="gvKillsFilters">
+          <button type="button" class="btn btn-xs btn-secondary active" data-kfilter="all">Alla</button>
+          <button type="button" class="btn btn-xs btn-secondary" data-kfilter="endgame">Endgame (55–60)</button>
+          <button type="button" class="btn btn-xs btn-secondary" data-kfilter="forever">WoW Forever</button>
+          <button type="button" class="btn btn-xs btn-secondary" data-kfilter="leveling">Leveling</button>
+        </div>
+        <select id="gvKillsSort" class="gv-select" aria-label="Sortera kill-list">
+          <option value="kills">Flest kills</option>
+          <option value="players">Flest spelare</option>
+          <option value="level">Högst nivå först</option>
+          <option value="name">Dungeon (A–Ö)</option>
+        </select>
+      </div>
+    </div>
+    <div class="dungeon-kills-grid" id="gvDungeonKills"></div>
+  </section>
+
   <!-- MODAL: Karaktärs-Armory (3D-render, Gear, Stats, Talanger, Yrken) -->
   <div class="modal-backdrop hidden" id="charModal">
     <div class="modal char-modal">
@@ -527,6 +563,6 @@
 
   <script src="roster-data.js?v=9"></script>
   <script src="app.js?v=9"></script>
-  <script src="guild-views.js?v=13"></script>
+  <script src="guild-views.js?v=14"></script>
 </body>
 </html>
