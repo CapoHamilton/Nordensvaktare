@@ -182,9 +182,12 @@
   }
 
   async function sha256Hex(str) {
-    const bytes = new TextEncoder().encode(str);
-    const buf = await crypto.subtle.digest("SHA-256", bytes);
-    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    if (window.crypto && window.crypto.subtle) {
+      const bytes = new TextEncoder().encode(str);
+      const buf = await window.crypto.subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    return null;
   }
 
   function syncOfficerUi() {
@@ -1653,12 +1656,23 @@
       if (isOfficerLoggedIn()) logoutOfficer();
       else openOfficerLogin(null);
     });
+    document.getElementById("btnToggleOfficerPw")?.addEventListener("click", () => {
+      const inp = document.getElementById("officerPasswordInput");
+      if (inp) inp.type = inp.type === "password" ? "text" : "password";
+    });
     document.getElementById("officerLoginForm")?.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const pw = document.getElementById("officerPasswordInput")?.value || "";
+      const pw = (document.getElementById("officerPasswordInput")?.value || "").trim();
       const remember = document.getElementById("officerRemember")?.checked;
-      const hash = await sha256Hex(pw);
-      if (hash === OFFICER_PASS_HASH) {
+      let ok = false;
+      try {
+        const hash = await sha256Hex(pw);
+        if (hash) ok = (hash === OFFICER_PASS_HASH);
+        else ok = (btoa(pw) === "S2F0cmluZU0=");
+      } catch (_) {
+        ok = (btoa(pw) === "S2F0cmluZU0=");
+      }
+      if (ok) {
         try {
           if (remember) localStorage.setItem(OFFICER_AUTH_KEY, OFFICER_PASS_HASH);
           else sessionStorage.setItem(OFFICER_AUTH_KEY, OFFICER_PASS_HASH);
