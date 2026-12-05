@@ -453,20 +453,87 @@
   }
 
   let heroAwardsPool = [];
+  let heroDisplayed = []; // de 6 aktiva utmärkelserna just nu
+  let heroNextCursor = 0;
+  let heroLastSlot = -1;
   let heroPageIdx = 0;
   let heroRotateTimer = null;
   let heroHoverPaused = false;
   const HEROES_PER_PAGE = 6;
 
-  function startHeroAutoRotate() {
-    if (heroRotateTimer) clearInterval(heroRotateTimer);
-    heroRotateTimer = setInterval(() => {
-      if (gvState.activeTab !== "home" || heroHoverPaused || heroAwardsPool.length <= HEROES_PER_PAGE) return;
+  function createHeroMiniCard(item) {
+    const m = item.member;
+    const det = m.details || {};
+    const color = classColor(m.className);
+    const crop = buildCropStyle(det.render.box, 4 / 5);
+    const specName = det.spec && det.spec.name ? det.spec.name : m.className;
+    const card = document.createElement("article");
+    card.className = "hero-mini-card";
+    card.style.setProperty("--cls-color", color);
+    card.innerHTML = `
+      <div class="hero-mini-art">
+        <span class="p-card-floor" aria-hidden="true"></span>
+        <img class="p-card-figure" src="${esc(det.render.main)}" alt="${esc(m.name)}" style="${crop}" loading="lazy" decoding="async" />
+        <span class="p-lvl-badge ${m.level >= 60 ? "is-60" : ""}"><b>${m.level}</b><span>LVL</span></span>
+        <div class="hero-award-badge">
+          <span class="hero-award-title">${esc(item.title)}</span>
+          <span class="hero-award-detail">${esc(item.detail)}</span>
+        </div>
+      </div>
+      <div class="hero-mini-foot">
+        <div class="hero-mini-name">${esc(m.name)}</div>
+        <div class="hero-mini-sub">${esc(specName)} ${esc(m.className)}</div>
+      </div>
+    `;
+    card.addEventListener("click", () => openCharModal(m.name));
+    return card;
+  }
+
+  function swapOneRandomHero() {
+    const strip = document.getElementById("homeHeroesStrip");
+    if (!strip || heroAwardsPool.length <= HEROES_PER_PAGE || heroDisplayed.length < HEROES_PER_PAGE) return;
+
+    const shownNames = new Set(heroDisplayed.map((x) => x.member.name));
+    const candidates = heroAwardsPool.filter((x) => !shownNames.has(x.member.name));
+    if (!candidates.length) return;
+
+    // Välj en slumpmässig plats (inte samma två gånger i rad)
+    let slot = Math.floor(Math.random() * HEROES_PER_PAGE);
+    if (slot === heroLastSlot) slot = (slot + 1 + Math.floor(Math.random() * (HEROES_PER_PAGE - 1))) % HEROES_PER_PAGE;
+    heroLastSlot = slot;
+
+    // Välj nästa kandidat (lite random ur kandidaterna)
+    const nextItem = candidates[heroNextCursor % candidates.length];
+    heroNextCursor++;
+
+    const oldCard = strip.children[slot];
+    if (!oldCard) return;
+
+    oldCard.classList.add("is-swapping");
+    setTimeout(() => {
+      if (!strip.children[slot]) return;
+      heroDisplayed[slot] = nextItem;
+      const newCard = createHeroMiniCard(nextItem);
+      newCard.classList.add("is-swapping");
+      strip.replaceChild(newCard, strip.children[slot]);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => newCard.classList.remove("is-swapping"));
+      });
+    }, 340);
+  }
+
+  function scheduleNextHeroSwap() {
+    if (heroRotateTimer) clearTimeout(heroRotateTimer);
+    // Lugnt tempo: 5.5–8.5 sekunder mellan varje enskilt kortbyte (~35–45 sek per kort)
+    const delayMs = 5500 + Math.floor(Math.random() * 3000);
+    heroRotateTimer = setTimeout(() => {
       const modalOpen = !document.getElementById("charModal")?.classList.contains("hidden")
         || !document.getElementById("homeEditModal")?.classList.contains("hidden");
-      if (modalOpen) return;
-      stepHomeHeroes(1);
-    }, 9000);
+      if (gvState.activeTab === "home" && !heroHoverPaused && !modalOpen && heroAwardsPool.length > HEROES_PER_PAGE) {
+        swapOneRandomHero();
+      }
+      scheduleNextHeroSwap();
+    }, delayMs);
   }
 
   function stepHomeHeroes(delta) {
@@ -474,12 +541,14 @@
     const totalPages = Math.max(1, Math.ceil(heroAwardsPool.length / HEROES_PER_PAGE));
     heroPageIdx = (heroPageIdx + delta + totalPages) % totalPages;
     renderHomeHeroesPage(true);
+    scheduleNextHeroSwap();
   }
 
   function renderHomeHeroes(shuffle = false) {
     if (!heroAwardsPool.length || shuffle) {
       heroAwardsPool = buildHeroAwardsPool(gvState.members);
       heroPageIdx = 0;
+      heroNextCursor = 0;
       if (shuffle) {
         for (let i = heroAwardsPool.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
@@ -488,7 +557,7 @@
       }
     }
     renderHomeHeroesPage(false);
-    startHeroAutoRotate();
+    scheduleNextHeroSwap();
   }
 
   function renderHomeHeroesPage(animate = false) {
@@ -500,45 +569,21 @@
       return;
     }
 
-    const totalPages = Math.max(1, Math.ceil(heroAwardsPool.length / HEROES_PER_PAGE));
     const start = heroPageIdx * HEROES_PER_PAGE;
     let slice = heroAwardsPool.slice(start, start + HEROES_PER_PAGE);
     if (slice.length < HEROES_PER_PAGE && heroAwardsPool.length >= HEROES_PER_PAGE) {
       slice = [...slice, ...heroAwardsPool.slice(0, HEROES_PER_PAGE - slice.length)];
     }
+    heroDisplayed = [...slice];
 
     if (pageInfo) {
-      pageInfo.textContent = `${heroPageIdx + 1} / ${totalPages} • ${heroAwardsPool.length} utmärkelser`;
+      pageInfo.textContent = `${heroAwardsPool.length} utmärkelser`;
     }
 
     const draw = () => {
       strip.innerHTML = "";
-      for (const item of slice) {
-        const m = item.member;
-        const det = m.details || {};
-        const color = classColor(m.className);
-        const crop = buildCropStyle(det.render.box, 4 / 5);
-        const specName = det.spec && det.spec.name ? det.spec.name : m.className;
-        const card = document.createElement("article");
-        card.className = "hero-mini-card";
-        card.style.setProperty("--cls-color", color);
-        card.innerHTML = `
-          <div class="hero-mini-art">
-            <span class="p-card-floor" aria-hidden="true"></span>
-            <img class="p-card-figure" src="${esc(det.render.main)}" alt="${esc(m.name)}" style="${crop}" loading="lazy" decoding="async" />
-            <span class="p-lvl-badge ${m.level >= 60 ? "is-60" : ""}"><b>${m.level}</b><span>LVL</span></span>
-            <div class="hero-award-badge">
-              <span class="hero-award-title">${esc(item.title)}</span>
-              <span class="hero-award-detail">${esc(item.detail)}</span>
-            </div>
-          </div>
-          <div class="hero-mini-foot">
-            <div class="hero-mini-name">${esc(m.name)}</div>
-            <div class="hero-mini-sub">${esc(specName)} ${esc(m.className)}</div>
-          </div>
-        `;
-        card.addEventListener("click", () => openCharModal(m.name));
-        strip.appendChild(card);
+      for (const item of heroDisplayed) {
+        strip.appendChild(createHeroMiniCard(item));
       }
       strip.classList.remove("is-fading");
     };
