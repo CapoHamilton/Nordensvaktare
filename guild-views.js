@@ -236,7 +236,7 @@
 
   // === FLIKBYTARE ===
   function switchTab(tabName, updateHash = true) {
-    const valid = ["home", "roster", "planner", "stats"];
+    const valid = ["home", "roster", "kills", "planner", "stats"];
     const target = valid.includes(tabName) ? tabName : "home";
 
     if (target === "planner" && !isOfficerLoggedIn()) {
@@ -265,8 +265,8 @@
 
     if (target === "home") renderHome();
     if (target === "planner") app()?.syncSharedComp?.();
+    if (target === "kills") renderKills();
     if (target === "stats") renderStats();
-    if (target === "crafting") renderCrafting();
     if (target === "roster") renderRosterGrid();
   }
 
@@ -1366,6 +1366,22 @@
         }).join("")}</div>`
       : `<div class="muted">Inga yrken registrerade.</div>`;
 
+    const charBossKills = extractMemberBossKills(m);
+    const charBossTotal = charBossKills.reduce((s, b) => s + b.count, 0);
+    const charBossMax = charBossKills.length ? charBossKills[0].count : 1;
+    const bossKillsHtml = charBossKills.length
+      ? `<div class="cm-boss-list">${charBossKills.map((b) => {
+          const pct = Math.max(8, Math.round((b.count / charBossMax) * 100));
+          return `<div class="cm-boss-row">
+            <div class="cm-boss-head">
+              <div><strong>${esc(b.boss)}</strong> <span class="cm-boss-inst">${esc(b.instance)}</span></div>
+              <span class="cm-boss-count">×${b.count}</span>
+            </div>
+            <div class="cm-boss-bar"><span style="width:${pct}%"></span></div>
+          </div>`;
+        }).join("")}</div>`
+      : `<div class="muted">Inga loggade boss-kills ännu.</div>`;
+
     bodyEl.innerHTML = `
       <div class="cm-left">
         <div class="cm-render-stage">${renderHtml}</div>
@@ -1380,6 +1396,7 @@
         <div class="cm-section"><h4>🛡️ Utrustning (${eq.length})</h4>${gearHtml}</div>
         <div class="cm-section"><h4>📊 Stats</h4>${statsHtml}</div>
         <div class="cm-section"><h4>✨ Talanger</h4>${treesHtml}</div>
+        <div class="cm-section"><h4>💀 Boss-kills (${charBossKills.length} bossar • ${charBossTotal} kills)</h4>${bossKillsHtml}</div>
         <div class="cm-section"><h4>🔨 Yrken</h4>${profsHtml}</div>
       </div>
     `;
@@ -1616,6 +1633,327 @@
       }
       lbWrap.appendChild(card);
     }
+  }
+
+  // === FLIK 4: KILL-LIST (VERIFIERADE RAIDS & AVKLARADE DUNGEONS) ===
+  const VERIFIED_RAIDS = [
+    {
+      id: "onyxia",
+      name: "Onyxia's Lair",
+      size: "40-manna",
+      totalBosses: 1,
+      release: "Öppnar 9 dec 2026",
+      note: "Kräver Drakefire Amulet-attunement",
+      instanceMatches: ["onyxia's lair", "onyxias lair"],
+      bosses: [
+        { name: "Onyxia", match: ["onyxia"] },
+      ],
+    },
+    {
+      id: "barrow-deeps",
+      name: "The Barrow Deeps",
+      size: "10-manna",
+      totalBosses: 8,
+      release: "Öppnar 9 dec 2026",
+      note: "WoW Forever-raid under Mount Hyjal • Sista 3 bossarna kräver Brooch of the Wardens",
+      instanceMatches: ["the barrow deeps", "barrow deeps"],
+      bosses: [
+        { name: "Chillhowl", match: ["chillhowl"] },
+        { name: "Elder Tangleclaw", match: ["tangleclaw"] },
+        { name: "Khalith the Dreadspinner", match: ["khalith", "dreadspinner"] },
+        { name: "Well of Sorrow", match: ["well of sorrow"] },
+        { name: "Amethrax", match: ["amethrax"] },
+        { name: "Ravus and Darlissa", match: ["ravus", "darlissa"], locked: true },
+        { name: "Del'lynar Songwood", match: ["del'lynar", "songwood"], locked: true },
+        { name: "Sonya Darkhallow", match: ["sonya", "darkhallow"], locked: true },
+      ],
+    },
+    {
+      id: "hyjal-summit",
+      name: "Hyjal Summit",
+      size: "20-manna",
+      totalBosses: 13,
+      release: "Öppnar 9 dec 2026",
+      note: "WoW Forever-raid vid Nordrassil • Bosslistan fylls i automatiskt så fort bossar loggas",
+      instanceMatches: ["hyjal summit", "mount hyjal"],
+      bosses: [],
+    },
+  ];
+
+  const DUNGEON_META = {
+    "Upper Blackrock Spire": { minLvl: 58, maxLvl: 60, cat: "endgame", size: "10-manna" },
+    "Stratholme": { minLvl: 58, maxLvl: 60, cat: "endgame", size: "5-manna" },
+    "Scholomance": { minLvl: 58, maxLvl: 60, cat: "endgame", size: "5-manna" },
+    "Shaper's Terrace": { minLvl: 58, maxLvl: 60, cat: "forever", size: "5-manna", isForever: true },
+    "Dire Maul": { minLvl: 56, maxLvl: 60, cat: "endgame", size: "5-manna" },
+    "Alcaz Prison": { minLvl: 55, maxLvl: 60, cat: "forever", size: "5-manna", isForever: true },
+    "Lower Blackrock Spire": { minLvl: 55, maxLvl: 60, cat: "endgame", size: "5-manna" },
+    "Blackrock Depths": { minLvl: 52, maxLvl: 60, cat: "endgame", size: "5-manna" },
+    "Sunken Temple": { minLvl: 50, maxLvl: 56, cat: "leveling", size: "5-manna" },
+    "Maraudon": { minLvl: 46, maxLvl: 55, cat: "leveling", size: "5-manna" },
+    "City of Dalaran": { minLvl: 45, maxLvl: 55, cat: "forever", size: "5-manna", isForever: true },
+    "Zul'Farrak": { minLvl: 44, maxLvl: 54, cat: "leveling", size: "5-manna" },
+    "Uldaman": { minLvl: 41, maxLvl: 51, cat: "leveling", size: "5-manna" },
+    "Razorfen Downs": { minLvl: 37, maxLvl: 46, cat: "leveling", size: "5-manna" },
+    "Scarlet Monastery": { minLvl: 34, maxLvl: 45, cat: "leveling", size: "5-manna" },
+    "Razorfen Kraul": { minLvl: 29, maxLvl: 38, cat: "leveling", size: "5-manna" },
+    "Gnomeregan": { minLvl: 29, maxLvl: 38, cat: "leveling", size: "5-manna" },
+    "Ruins of Lordaeron": { minLvl: 25, maxLvl: 35, cat: "forever", size: "5-manna", isForever: true },
+    "Blackfathom Deeps": { minLvl: 24, maxLvl: 32, cat: "leveling", size: "5-manna" },
+    "Shadowfang Keep": { minLvl: 22, maxLvl: 30, cat: "leveling", size: "5-manna" },
+    "Deadmines": { minLvl: 17, maxLvl: 26, cat: "leveling", size: "5-manna" },
+    "Wailing Caverns": { minLvl: 17, maxLvl: 24, cat: "leveling", size: "5-manna" },
+    "Ragefire Chasm": { minLvl: 13, maxLvl: 18, cat: "leveling", size: "5-manna" },
+  };
+
+  const killsFilterState = { cat: "all", sort: "kills" };
+
+  function parseBossStatKey(key) {
+    const m = String(key || "").match(/^(.+?)\s+kills\s*\((.+?)\)$/i);
+    if (!m) return null;
+    return { boss: m[1].trim(), instance: m[2].trim() };
+  }
+
+  function extractMemberBossKills(member) {
+    const vals = (member && member.details && member.details.statistics && member.details.statistics.values) || {};
+    const list = [];
+    for (const [k, rawVal] of Object.entries(vals)) {
+      const parsed = parseBossStatKey(k);
+      if (!parsed) continue;
+      const count = Number(rawVal) || 0;
+      if (count <= 0) continue;
+      list.push({ boss: parsed.boss, instance: parsed.instance, count });
+    }
+    list.sort((a, b) => b.count - a.count || a.boss.localeCompare(b.boss, "sv"));
+    return list;
+  }
+
+  function aggregateGuildBossKills(members) {
+    const map = new Map();
+    for (const m of members) {
+      const vals = (m.details && m.details.statistics && m.details.statistics.values) || {};
+      for (const [k, rawVal] of Object.entries(vals)) {
+        const parsed = parseBossStatKey(k);
+        if (!parsed) continue;
+        const count = Number(rawVal) || 0;
+        if (count <= 0) continue;
+        const id = `${parsed.instance.toLowerCase()}::${parsed.boss.toLowerCase()}`;
+        if (!map.has(id)) {
+          map.set(id, {
+            id,
+            boss: parsed.boss,
+            instance: parsed.instance,
+            totalKills: 0,
+            players: [],
+          });
+        }
+        const entry = map.get(id);
+        entry.totalKills += count;
+        entry.players.push({ member: m, count });
+      }
+    }
+    for (const entry of map.values()) {
+      entry.players.sort((a, b) => b.count - a.count || (b.member.level || 0) - (a.member.level || 0));
+    }
+    return [...map.values()];
+  }
+
+  function buildKillAvatarStrip(players, maxShow = 14) {
+    if (!players || !players.length) return "";
+    const shown = players.slice(0, maxShow);
+    const rest = players.length - shown.length;
+    const items = shown.map(({ member, count }) => {
+      const col = classColor(member.className);
+      const av = member.details && member.details.render && member.details.render.avatar;
+      const title = `${member.name} (Lv ${member.level} ${member.className}) — ${count} kill${count === 1 ? "" : "s"}`;
+      if (av) {
+        return `<button type="button" class="kill-avatar" style="--cls-color:${col}" data-open-char="${esc(member.name)}" title="${esc(title)}"><img src="${esc(av)}" alt="${esc(member.name)}" loading="lazy" /></button>`;
+      }
+      return `<button type="button" class="kill-avatar kill-avatar-txt" style="--cls-color:${col}" data-open-char="${esc(member.name)}" title="${esc(title)}">${esc(member.name.slice(0, 2).toUpperCase())}</button>`;
+    }).join("");
+    const more = rest > 0 ? `<span class="kill-avatar-more" title="+${rest} fler spelare i guilden">+${rest}</span>` : "";
+    return `<div class="kill-avatars">${items}${more}</div>`;
+  }
+
+  function renderKills() {
+    const ms = gvState.members;
+    const kpiWrap = document.getElementById("gvKillsKpis");
+    const raidsWrap = document.getElementById("gvRaidsGrid");
+    const dungeonsWrap = document.getElementById("gvDungeonKills");
+    if (!kpiWrap || !raidsWrap || !dungeonsWrap) return;
+
+    const allKills = aggregateGuildBossKills(ms);
+
+    // Matcha loggade boss-kills mot verifierade raids
+    const matchedIds = new Set();
+    const raidModels = VERIFIED_RAIDS.map((raid) => {
+      const raidBossLogs = allKills.filter((k) => {
+        const instLow = k.instance.toLowerCase();
+        return raid.instanceMatches.some((im) => instLow.includes(im));
+      });
+      raidBossLogs.forEach((k) => matchedIds.add(k.id));
+
+      let bossRows = [];
+      if (raid.bosses.length) {
+        bossRows = raid.bosses.map((b) => {
+          const hit = raidBossLogs.find((k) => {
+            const bLow = k.boss.toLowerCase();
+            return b.match.some((mStr) => bLow.includes(mStr));
+          });
+          return {
+            name: b.name,
+            locked: !!b.locked,
+            totalKills: hit ? hit.totalKills : 0,
+            players: hit ? hit.players : [],
+          };
+        });
+        // Lägg till eventuella extra loggade bossar i samma raid
+        for (const k of raidBossLogs) {
+          const already = raid.bosses.some((b) => b.match.some((mStr) => k.boss.toLowerCase().includes(mStr)));
+          if (!already) {
+            bossRows.push({ name: k.boss, locked: false, totalKills: k.totalKills, players: k.players });
+          }
+        }
+      } else {
+        bossRows = raidBossLogs
+          .sort((a, b) => b.totalKills - a.totalKills)
+          .map((k) => ({ name: k.boss, locked: false, totalKills: k.totalKills, players: k.players }));
+      }
+
+      const clearedCount = bossRows.filter((b) => b.totalKills > 0).length;
+      const totalKills = bossRows.reduce((s, b) => s + b.totalKills, 0);
+      return { ...raid, bossRows, clearedCount, totalKills };
+    });
+
+    const dungeonKills = allKills.filter((k) => !matchedIds.has(k.id));
+    const uniqueDungeons = new Set(dungeonKills.map((k) => k.instance)).size;
+    const totalBossKills = allKills.reduce((s, k) => s + k.totalKills, 0);
+    const totalDungeonRuns = ms.reduce((s, m) => s + statVal(m, "Total 5-player dungeons entered") + statVal(m, "Total 10-player raids entered"), 0);
+    const totalRaidBosses = raidModels.reduce((s, r) => s + r.totalBosses, 0);
+    const clearedRaidBosses = raidModels.reduce((s, r) => s + r.clearedCount, 0);
+    const topBoss = [...dungeonKills].sort((a, b) => b.totalKills - a.totalKills)[0];
+
+    kpiWrap.innerHTML = [
+      ["Raid-progress (Fas 1)", `${clearedRaidBosses} / ${totalRaidBosses}`, `${VERIFIED_RAIDS.length} verifierade raids (öppnar 9 dec)`],
+      ["Avklarade Dungeons", `${uniqueDungeons} st`, `${dungeonKills.length} unika dungeon-bossar besegrade`],
+      ["Totalt Boss-kills", totalBossKills.toLocaleString("sv-SE"), topBoss ? `Mest farmad: ${topBoss.boss} (×${topBoss.totalKills})` : "Live från guild-datan"],
+      ["Körda Dungeons", totalDungeonRuns.toLocaleString("sv-SE"), "5-manna & 10-manna sammanlagt"],
+    ].map(([label, val, sub]) => `
+      <div class="kpi-card">
+        <div class="kpi-label">${label}</div>
+        <div class="kpi-value">${val}</div>
+        <div class="kpi-sub">${esc(sub)}</div>
+      </div>
+    `).join("");
+
+    // Rendera Verifierade Raids
+    raidsWrap.innerHTML = raidModels.map((r) => {
+      const pct = r.totalBosses ? Math.round((r.clearedCount / r.totalBosses) * 100) : 0;
+      const statusBadge = r.clearedCount >= r.totalBosses
+        ? `<span class="raid-status-badge cleared">✓ AVKLARAD</span>`
+        : r.clearedCount > 0
+          ? `<span class="raid-status-badge progress">⚔️ ${r.clearedCount} / ${r.totalBosses}</span>`
+          : `<span class="raid-status-badge upcoming">${esc(r.release)}</span>`;
+
+      let rowsHtml = "";
+      if (r.bossRows.length) {
+        rowsHtml = `<div class="raid-boss-list">${r.bossRows.map((b) => {
+          const down = b.totalKills > 0;
+          return `<div class="raid-boss-row ${down ? "is-down" : ""}">
+            <div class="raid-boss-left">
+              <span class="raid-boss-dot ${down ? "down" : ""}">${down ? "✓" : "•"}</span>
+              <span class="raid-boss-name">${esc(b.name)}</span>
+              ${b.locked ? `<span class="raid-lock-tag" title="Kräver Brooch of the Wardens / The Watchers-rykte">🔒 Låst vinge</span>` : ""}
+            </div>
+            <div class="raid-boss-right">
+              ${down ? buildKillAvatarStrip(b.players, 6) : ""}
+              <span class="raid-boss-count ${down ? "down" : ""}">${down ? `×${b.totalKills}` : "0"}</span>
+            </div>
+          </div>`;
+        }).join("")}</div>`;
+      } else {
+        rowsHtml = `<div class="raid-pending-note">
+          <span>${r.totalBosses} bossar vid Nordrassil</span>
+          <span class="muted">Fullständig bosslista låses upp vid raidsläppet 9 dec 2026 och loggas automatiskt här så fort guilden fäller första bossen.</span>
+        </div>`;
+      }
+
+      return `<div class="gv-card raid-card ${r.clearedCount > 0 ? "has-kills" : ""}">
+        <div class="raid-card-head">
+          <div>
+            <div class="raid-card-tags">
+              <span class="raid-size-tag">${esc(r.size)}</span>
+              <span class="raid-verified-tag">VERIFIERAD</span>
+            </div>
+            <h3>${esc(r.name)}</h3>
+          </div>
+          ${statusBadge}
+        </div>
+        <p class="raid-card-note">${esc(r.note)}</p>
+        <div class="raid-progress-wrap">
+          <div class="raid-progress-meta">
+            <span>Progress</span>
+            <strong>${r.clearedCount} / ${r.totalBosses} bossar${r.totalKills ? ` • ×${r.totalKills} kills` : ""}</strong>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+        </div>
+        ${rowsHtml}
+      </div>`;
+    }).join("");
+
+    // Filtrera & sortera Dungeons
+    const cat = killsFilterState.cat;
+    const sort = killsFilterState.sort;
+    let filtered = dungeonKills.filter((k) => {
+      const meta = DUNGEON_META[k.instance] || { minLvl: 50, maxLvl: 60, cat: "leveling", size: "5-manna" };
+      if (cat === "all") return true;
+      if (cat === "forever") return !!meta.isForever;
+      if (cat === "endgame") return meta.cat === "endgame" || meta.maxLvl >= 60;
+      if (cat === "leveling") return meta.cat === "leveling" && meta.maxLvl < 60;
+      return true;
+    });
+
+    filtered.sort((a, b) => {
+      const ma = DUNGEON_META[a.instance] || { minLvl: 0, maxLvl: 0 };
+      const mb = DUNGEON_META[b.instance] || { minLvl: 0, maxLvl: 0 };
+      if (sort === "players") return b.players.length - a.players.length || b.totalKills - a.totalKills;
+      if (sort === "level") return mb.maxLvl - ma.maxLvl || mb.minLvl - ma.minLvl || b.totalKills - a.totalKills;
+      if (sort === "name") return a.instance.localeCompare(b.instance, "sv") || a.boss.localeCompare(b.boss, "sv");
+      return b.totalKills - a.totalKills || b.players.length - a.players.length;
+    });
+
+    const maxKills = dungeonKills.length ? Math.max(...dungeonKills.map((k) => k.totalKills)) : 1;
+
+    if (!filtered.length) {
+      dungeonsWrap.innerHTML = `<div class="gv-card muted">Inga dungeon-bossar matchar filtret.</div>`;
+    } else {
+      dungeonsWrap.innerHTML = filtered.map((k) => {
+        const meta = DUNGEON_META[k.instance] || { minLvl: 0, maxLvl: 0, size: "5-manna" };
+        const pct = Math.max(4, Math.round((k.totalKills / maxKills) * 100));
+        const lvlTag = meta.minLvl ? `<span class="dk-tag">Lv ${meta.minLvl}–${meta.maxLvl}</span>` : "";
+        const foreverTag = meta.isForever ? `<span class="dk-tag dk-tag-forever">WoW Forever</span>` : "";
+        const sizeTag = meta.size === "10-manna" ? `<span class="dk-tag dk-tag-raid">10-manna</span>` : "";
+        return `<div class="dk-card">
+          <div class="dk-top">
+            <div class="dk-title-wrap">
+              <div class="dk-boss">${esc(k.boss)}</div>
+              <div class="dk-instance">${esc(k.instance)} ${lvlTag}${foreverTag}${sizeTag}</div>
+            </div>
+            <div class="dk-count-wrap">
+              <strong class="dk-kills">×${k.totalKills}</strong>
+              <span class="dk-players">${k.players.length} spelare</span>
+            </div>
+          </div>
+          <div class="dk-bar"><span style="width:${pct}%"></span></div>
+          ${buildKillAvatarStrip(k.players, 14)}
+        </div>`;
+      }).join("");
+    }
+
+    // Gör alla avatarer i Kill-list klickbara (öppnar Armory)
+    document.querySelectorAll("#tab-kills [data-open-char]").forEach((btn) => {
+      btn.addEventListener("click", () => openCharModal(btn.dataset.openChar));
+    });
   }
 
   // === FLIK 4: CRAFTING ===
@@ -1940,6 +2278,27 @@
       }
     });
 
+    // Kill-list filter & sortering
+    const killsFilterWrap = document.getElementById("gvKillsFilters");
+    if (killsFilterWrap) {
+      killsFilterWrap.querySelectorAll("[data-kfilter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          killsFilterState.cat = btn.dataset.kfilter || "all";
+          killsFilterWrap.querySelectorAll("[data-kfilter]").forEach((b) => {
+            b.classList.toggle("active", b === btn);
+          });
+          renderKills();
+        });
+      });
+    }
+    const killsSortEl = document.getElementById("gvKillsSort");
+    if (killsSortEl) {
+      killsSortEl.addEventListener("change", () => {
+        killsFilterState.sort = killsSortEl.value || "kills";
+        renderKills();
+      });
+    }
+
     window.addEventListener("nv:signups-changed", () => {
       updatePlannerBadge();
       if (gvState.activeTab === "roster") renderRosterGrid();
@@ -1957,8 +2316,8 @@
       updatePlannerBadge();
       renderHome();
       renderRosterGrid();
+      if (gvState.activeTab === "kills") renderKills();
       if (gvState.activeTab === "stats") renderStats();
-      if (gvState.activeTab === "crafting") renderCrafting();
     });
   }
 
@@ -1977,10 +2336,10 @@
     updatePlannerBadge();
   }
 
-  // Välj startflik baserat på URL-hash (#comp= -> Raid Planner, annars #roster/#planner/#stats eller default #home)
+  // Välj startflik baserat på URL-hash (#comp= -> Raid Planner, annars #roster/#kills/#planner/#stats eller default #home)
   if (location.hash.startsWith("#comp=")) {
     switchTab("planner", false);
-  } else if (["#home", "#roster", "#planner", "#stats"].includes(location.hash)) {
+  } else if (["#home", "#roster", "#kills", "#planner", "#stats"].includes(location.hash)) {
     switchTab(location.hash.slice(1), false);
   } else {
     switchTab("home", false);
