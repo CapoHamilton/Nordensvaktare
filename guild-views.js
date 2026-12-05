@@ -533,7 +533,7 @@
 
     // 4. Flest deaths, Mest campad & Roliga dödsfall (Hall of Shame!)
     pickTop((m) => statVal(m, "Total deaths"), "💀 Gravstenssamlaren", (v) => `${v.toLocaleString("sv-SE")} deaths!`, 5);
-    pickTop((m) => statVal(m, "Times camped"), "⛺ Camp-magneten", (v) => `Campad ${v} gånger`, 5);
+    pickTop((m) => statVal(m, "Times camped"), "⛺ Lägerelds-kungen", (v) => `Vilat vid tält ${v} ggr`, 5);
     pickTop((m) => statVal(m, "Deaths from falling"), "🪂 Tyngdlagens Offer", (v) => `${v} fall-dödsfall`, 2);
     pickTop((m) => statVal(m, "Deaths from fire and lava"), "🔥 Står i elden", (v) => `${v} eld/lava-dödsfall`, 2);
 
@@ -1570,7 +1570,7 @@
       { title: "🤺 Duellmästaren (Vunna dueller)", get: (m) => statVal(m, "Duels won"), fmt: (v) => `${v} st` },
       { title: "👹 Mob-slaktaren (Mobs dödade)", get: (m) => statVal(m, "Creatures killed"), fmt: (v) => v.toLocaleString("sv-SE") },
       { title: "💀 Gravstenssamlaren (Flest deaths)", get: (m) => statVal(m, "Total deaths"), fmt: (v) => `${v.toLocaleString("sv-SE")} deaths` },
-      { title: "⛺ Camp-magneten (Mest campad)", get: (m) => statVal(m, "Times camped"), fmt: (v) => `${v} ggr` },
+      { title: "⛺ Lägerelds-kungen (Tält & XP-buff)", get: (m) => statVal(m, "Times camped"), fmt: (v) => `${v} ggr` },
       { title: "🐴 Stallmästaren (Flest mounts)", get: (m) => (m.details && m.details.mounts) || 0, fmt: (v) => `${v} st` },
       { title: "🐾 Zookötaren (Flest pets)", get: (m) => (m.details && m.details.pets) || 0, fmt: (v) => `${v} st` },
       { title: "🎲 Loot-Goblin (Flest Need-rolls)", get: (m) => statVal(m, "Need rolls made on loot"), fmt: (v) => `${v} rolls` },
