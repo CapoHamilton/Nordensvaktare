@@ -531,8 +531,11 @@
     pickTop((m) => statVal(m, "Battlegrounds won"), "🚩 BG-Kungen", (v) => `${v} vunna Battlegrounds`, 1);
     pickTop((m) => statVal(m, "Duels won"), "🤺 Duellmästaren", (v) => `${v} vunna dueller`, 1);
 
-    // 4. Flest deaths, Mest campad & Roliga dödsfall (Hall of Shame!)
-    pickTop((m) => statVal(m, "Total deaths"), "💀 Gravstenssamlaren", (v) => `${v.toLocaleString("sv-SE")} deaths!`, 5);
+    // 4. Särskilda PvE-deaths, Dungeon/Raid-deaths & PvP-deaths (Hall of Shame!)
+    const pveDeaths = (m) => Math.max(0, statVal(m, "Total deaths") - statVal(m, "Total deaths from other players"));
+    pickTop(pveDeaths, "💀 Gravstenssamlaren", (v) => `${v.toLocaleString("sv-SE")} PvE-deaths`, 5);
+    pickTop((m) => statVal(m, "Total raid and dungeon deaths"), "🏰 Wipe-magneten", (v) => `${v} dungeon/raid-deaths`, 5);
+    pickTop((m) => statVal(m, "Total deaths from other players"), "🪦 PvP-Martyren", (v) => `${v.toLocaleString("sv-SE")} PvP-deaths`, 5);
     pickTop((m) => statVal(m, "Times camped"), "⛺ Lägerelds-kungen", (v) => `Vilat vid tält ${v} ggr`, 5);
     pickTop((m) => statVal(m, "Deaths from falling"), "🪂 Tyngdlagens Offer", (v) => `${v} fall-dödsfall`, 2);
     pickTop((m) => statVal(m, "Deaths from fire and lava"), "🔥 Står i elden", (v) => `${v} eld/lava-dödsfall`, 2);
@@ -1569,7 +1572,9 @@
       { title: "🚩 BG-Kungen (Vunna BGs)", get: (m) => statVal(m, "Battlegrounds won"), fmt: (v) => `${v} vinster` },
       { title: "🤺 Duellmästaren (Vunna dueller)", get: (m) => statVal(m, "Duels won"), fmt: (v) => `${v} st` },
       { title: "👹 Mob-slaktaren (Mobs dödade)", get: (m) => statVal(m, "Creatures killed"), fmt: (v) => v.toLocaleString("sv-SE") },
-      { title: "💀 Gravstenssamlaren (Flest deaths)", get: (m) => statVal(m, "Total deaths"), fmt: (v) => `${v.toLocaleString("sv-SE")} deaths` },
+      { title: "💀 Gravstenssamlaren (PvE-deaths)", get: (m) => Math.max(0, statVal(m, "Total deaths") - statVal(m, "Total deaths from other players")), fmt: (v) => `${v.toLocaleString("sv-SE")} PvE` },
+      { title: "🏰 Wipe-magneten (Dungeon & Raid)", get: (m) => statVal(m, "Total raid and dungeon deaths"), fmt: (v) => `${v} deaths` },
+      { title: "🪦 PvP-Martyren (PvP-deaths)", get: (m) => statVal(m, "Total deaths from other players"), fmt: (v) => `${v.toLocaleString("sv-SE")} PvP` },
       { title: "⛺ Lägerelds-kungen (Tält & XP-buff)", get: (m) => statVal(m, "Times camped"), fmt: (v) => `${v} ggr` },
       { title: "🐴 Stallmästaren (Flest mounts)", get: (m) => (m.details && m.details.mounts) || 0, fmt: (v) => `${v} st` },
       { title: "🐾 Zookötaren (Flest pets)", get: (m) => (m.details && m.details.pets) || 0, fmt: (v) => `${v} st` },
