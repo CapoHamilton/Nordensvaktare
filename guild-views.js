@@ -3,6 +3,8 @@
 
   const HOME_DRAFT_KEY = "nv_home_content_draft_v1";
   const GH_TOKEN_KEY = "nv_gh_publish_token_v1";
+  const OFFICER_AUTH_KEY = "nv_officer_auth_v1";
+  const OFFICER_PASS_HASH = "6289b8c396289914bf84803aadc2230d9b54187ad17b582549e94c4d36689dbc";
   const GH_REPO_API = "https://api.github.com/repos/CapoHamilton/Nordensvaktare/contents/home-content.json";
 
   const DEFAULT_HOME_CONTENT = {
@@ -167,10 +169,70 @@
     return `width:${widthPct.toFixed(2)}%;height:auto;left:${leftPct.toFixed(2)}%;top:${topPct.toFixed(2)}%;`;
   }
 
+  // === OFFICERS-INLOGGNING ===
+  let pendingLoginTab = null;
+
+  function isOfficerLoggedIn() {
+    try {
+      return localStorage.getItem(OFFICER_AUTH_KEY) === OFFICER_PASS_HASH
+        || sessionStorage.getItem(OFFICER_AUTH_KEY) === OFFICER_PASS_HASH;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function sha256Hex(str) {
+    const bytes = new TextEncoder().encode(str);
+    const buf = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  function syncOfficerUi() {
+    const loggedIn = isOfficerLoggedIn();
+    document.body.classList.toggle("is-officer", loggedIn);
+
+    const authBtn = document.getElementById("btnOfficerAuth");
+    if (authBtn) {
+      authBtn.textContent = loggedIn ? "🔓 Logga ut" : "🔒 Officer";
+      authBtn.classList.toggle("logged-in", loggedIn);
+    }
+
+    const lockIcon = document.getElementById("plannerLockIcon");
+    if (lockIcon) lockIcon.textContent = loggedIn ? "⚔️" : "🔒";
+  }
+
+  function openOfficerLogin(afterTab = null) {
+    pendingLoginTab = afterTab;
+    const inp = document.getElementById("officerPasswordInput");
+    const err = document.getElementById("officerLoginError");
+    if (inp) inp.value = "";
+    if (err) err.classList.add("hidden");
+    document.getElementById("officerLoginModal")?.classList.remove("hidden");
+    setTimeout(() => inp?.focus(), 40);
+  }
+
+  function logoutOfficer() {
+    try {
+      localStorage.removeItem(OFFICER_AUTH_KEY);
+      sessionStorage.removeItem(OFFICER_AUTH_KEY);
+    } catch (_) {}
+    syncOfficerUi();
+    if (gvState.activeTab === "planner") {
+      switchTab("home");
+    }
+    app()?.showToast("Du är nu utloggad som Officer.");
+  }
+
   // === FLIKBYTARE ===
   function switchTab(tabName, updateHash = true) {
     const valid = ["home", "roster", "planner", "stats", "crafting"];
     const target = valid.includes(tabName) ? tabName : "home";
+
+    if (target === "planner" && !isOfficerLoggedIn()) {
+      openOfficerLogin("planner");
+      return;
+    }
+
     gvState.activeTab = target;
 
     document.querySelectorAll("#mainTabs .tab-btn").forEach((btn) => {
@@ -190,6 +252,7 @@
     }
 
     if (target === "home") renderHome();
+    if (target === "planner") app()?.syncSharedComp?.();
     if (target === "stats") renderStats();
     if (target === "crafting") renderCrafting();
     if (target === "roster") renderRosterGrid();
@@ -1035,7 +1098,7 @@
           <div class="p-card-tags">${profHtml}</div>
           <div class="p-card-foot">
             <span>${footLeft}</span>
-            <button type="button" class="p-sign-btn ${isSigned ? "signed" : ""}" data-sign="${esc(m.name)}">
+            <button type="button" class="p-sign-btn officer-only ${isSigned ? "signed" : ""}" data-sign="${esc(m.name)}">
               ${isSigned ? "✓ Anmäld" : "+ Raid"}
             </button>
           </div>
@@ -1585,6 +1648,43 @@
       btn.addEventListener("click", () => switchTab(btn.dataset.gotoTab));
     });
 
+    // Officers-inloggning & utloggning
+    document.getElementById("btnOfficerAuth")?.addEventListener("click", () => {
+      if (isOfficerLoggedIn()) logoutOfficer();
+      else openOfficerLogin(null);
+    });
+    document.getElementById("officerLoginForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pw = document.getElementById("officerPasswordInput")?.value || "";
+      const remember = document.getElementById("officerRemember")?.checked;
+      const hash = await sha256Hex(pw);
+      if (hash === OFFICER_PASS_HASH) {
+        try {
+          if (remember) localStorage.setItem(OFFICER_AUTH_KEY, OFFICER_PASS_HASH);
+          else sessionStorage.setItem(OFFICER_AUTH_KEY, OFFICER_PASS_HASH);
+        } catch (_) {}
+        syncOfficerUi();
+        document.getElementById("officerLoginModal")?.classList.add("hidden");
+        app()?.showToast("🔓 Inloggad som Officer!");
+        if (pendingLoginTab) {
+          const next = pendingLoginTab;
+          pendingLoginTab = null;
+          switchTab(next);
+        } else {
+          app()?.syncSharedComp?.();
+        }
+      } else {
+        document.getElementById("officerLoginError")?.classList.remove("hidden");
+      }
+    });
+    document.getElementById("raidSyncStatus")?.addEventListener("click", () => {
+      if (document.getElementById("raidSyncStatus")?.classList.contains("is-clickable")) {
+        openHomeEditor();
+      }
+    });
+    const olm = document.getElementById("officerLoginModal");
+    if (olm) olm.addEventListener("click", (e) => { if (e.target === olm) olm.classList.add("hidden"); });
+
     // Redigeringsläge & Hjälte-karusell på Hem-fliken
     document.getElementById("btnPrevHeroes")?.addEventListener("click", () => stepHomeHeroes(-1));
     document.getElementById("btnNextHeroes")?.addEventListener("click", () => stepHomeHeroes(1));
@@ -1742,6 +1842,7 @@
     });
   }
 
+  syncOfficerUi();
   bindGuildEvents();
   loadHomeContent();
 
