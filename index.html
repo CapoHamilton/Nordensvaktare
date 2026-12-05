@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Cinzel:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css?v=9" />
-  <link rel="stylesheet" href="guild-views.css?v=12" />
+  <link rel="stylesheet" href="guild-views.css?v=13" />
 </head>
 <body>
   <header class="topbar">
@@ -142,6 +142,18 @@
         <h3 id="homeOfficersTitle">👑 Guildledning &amp; Kontakt</h3>
         <p class="home-text" id="homeOfficersText"></p>
         <div class="officers-grid" id="homeOfficersGrid"></div>
+      </article>
+
+      <!-- HÄNT I DISCORD (CITAT- & HÄNDELSETAVLA) -->
+      <article class="gv-card home-card home-card-wide discord-quotes-card">
+        <div class="dq-head">
+          <div>
+            <h3>💬 Hänt i Discord</h3>
+            <p class="home-text" style="margin:2px 0 0">Odödliga citat, misslyckade pulls och guldkorn ur guildens röst- &amp; textchatt.</p>
+          </div>
+          <button type="button" class="btn btn-xs btn-secondary officer-only" id="btnQuickAddQuote">+ Lägg till citat</button>
+        </div>
+        <div class="dq-grid" id="homeDiscordQuotes"></div>
       </article>
 
       <!-- GUILD- & RAIDREGLER -->
@@ -438,6 +450,15 @@
           <label>Ledning-text <textarea id="heOfficersText" rows="2"></textarea></label>
         </div>
 
+        <div class="he-section" id="heDiscordQuotesSection">
+          <div class="he-list-head">
+            <h4>💬 Hänt i Discord (Citat-tavla)</h4>
+            <button type="button" class="btn btn-xs btn-secondary" id="heAddQuote">+ Lägg till citat</button>
+          </div>
+          <p class="muted" style="margin:0 0 8px;font-size:12px">Skriv ett spelarnamn i "Vem" så länkas det automatiskt med klassfärg &amp; porträtt till deras Armory.</p>
+          <div id="heQuotesList" class="he-dynamic-list"></div>
+        </div>
+
         <div class="he-section">
           <div class="he-list-head">
             <h4>Guild- &amp; Raidregler</h4>
@@ -563,6 +584,6 @@
 
   <script src="roster-data.js?v=9"></script>
   <script src="app.js?v=9"></script>
-  <script src="guild-views.js?v=15"></script>
+  <script src="guild-views.js?v=16"></script>
 </body>
 </html>
