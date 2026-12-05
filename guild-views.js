@@ -403,40 +403,7 @@
       `).join("");
     }
 
-    const quotesEl = document.getElementById("homeDiscordQuotes");
-    if (quotesEl) {
-      const quotes = Array.isArray(c.discordQuotes) ? c.discordQuotes.filter((q) => q && (q.quote || "").trim()) : [];
-      if (!quotes.length) {
-        quotesEl.innerHTML = `<div class="dq-empty">Tyst på tavlan än så länge — säg något tillräckligt dumt eller legendariskt i Discord så förevigar ledningen det här.</div>`;
-      } else {
-        quotesEl.innerHTML = quotes.map((q) => {
-          const whoRaw = (q.who || "").trim();
-          const ctxRaw = (q.context || "").trim();
-          const match = whoRaw
-            ? gvState.members.find((m) => (m.name || "").toLowerCase() === whoRaw.toLowerCase())
-            : null;
-          let whoHtml = `<span class="dq-who-plain">— ${esc(whoRaw || "Anonym Horde")}</span>`;
-          if (match) {
-            const col = classColor(match.className);
-            const av = match.details && match.details.render && match.details.render.avatar;
-            whoHtml = `<button type="button" class="dq-who-btn" data-open-char="${esc(match.name)}" style="--cls-color:${col}">
-              ${av ? `<img src="${esc(av)}" alt="" loading="lazy" />` : ""}
-              <span>— ${esc(match.name)}</span>
-            </button>`;
-          }
-          return `<blockquote class="dq-item">
-            <p class="dq-quote">“${esc(q.quote)}”</p>
-            <footer class="dq-footer">
-              ${whoHtml}
-              ${ctxRaw ? `<span class="dq-context">${esc(ctxRaw)}</span>` : ""}
-            </footer>
-          </blockquote>`;
-        }).join("");
-        quotesEl.querySelectorAll("[data-open-char]").forEach((btn) => {
-          btn.addEventListener("click", () => openCharModal(btn.dataset.openChar));
-        });
-      }
-    }
+    renderDiscordQuotes();
 
     document.getElementById("homeDraftBadge")?.classList.toggle("hidden", !homeHasLocalDraft);
     document.getElementById("btnResetHomeDraft")?.classList.toggle("hidden", !homeHasLocalDraft);
@@ -890,6 +857,200 @@
         triggerBtn.textContent = origLabel;
       }
     }
+  }
+
+  // === HÄNT I DISCORD (LIVE VIA GITHUB ISSUES + HOME-CONTENT) ===
+  const GH_ISSUES_API = "https://api.github.com/repos/CapoHamilton/Nordensvaktare/issues";
+  const GH_NEW_ISSUE_URL = "https://github.com/CapoHamilton/Nordensvaktare/issues/new";
+  let liveDiscordQuotes = [];
+
+  function parseQuoteIssue(issue) {
+    const body = String(issue.body || "").replace(/\r\n/g, "\n").trim();
+    const getField = (label) => {
+      const m = body.match(new RegExp(`^${label}:\\s*(.+)$`, "im"));
+      return m ? m[1].trim() : "";
+    };
+    let quote = getField("Citat");
+    const who = getField("Vem");
+    const context = getField("Kontext");
+    if (!quote) {
+      // Fallback om någon skrev fritt i issuen
+      const cleaned = body
+        .replace(/^Vem:.*$/gim, "")
+        .replace(/^Kontext:.*$/gim, "")
+        .trim();
+      quote = cleaned || String(issue.title || "").replace(/^\[Citat\]\s*/i, "").trim();
+    }
+    return {
+      source: "github",
+      issueNumber: issue.number,
+      issueUrl: issue.html_url,
+      quote,
+      who,
+      context,
+      createdAt: issue.created_at || "",
+    };
+  }
+
+  async function loadLiveDiscordQuotes() {
+    try {
+      const res = await fetch(`${GH_ISSUES_API}?labels=discord-quote&state=open&per_page=50`, {
+        headers: { Accept: "application/vnd.github+json" },
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const issues = await res.json();
+      if (!Array.isArray(issues)) return;
+      liveDiscordQuotes = issues
+        .filter((it) => it && !it.pull_request)
+        .map(parseQuoteIssue)
+        .filter((q) => q.quote);
+      renderDiscordQuotes();
+    } catch (_) {
+      // Tyst fallback till home-content.json vid offline/rate-limit
+    }
+  }
+
+  async function deleteDiscordQuote(item, btnEl) {
+    if (!isOfficerLoggedIn()) {
+      openOfficerLogin("home");
+      return;
+    }
+    if (!confirm(`Ta bort inlägget "${item.quote.slice(0, 60)}${item.quote.length > 60 ? "…" : ""}"?`)) return;
+
+    if (item.source === "github") {
+      const token = getSavedGhToken();
+      if (!token) {
+        window.open(item.issueUrl, "_blank", "noopener,noreferrer");
+        app()?.showToast("Stäng issuen på GitHub (eller spara din GitHub-token i Redigera texter) för att ta bort inlägget.");
+        return;
+      }
+      if (btnEl) btnEl.disabled = true;
+      try {
+        const res = await fetch(`${GH_ISSUES_API}/${item.issueNumber}`, {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/vnd.github+json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ state: "closed" }),
+        });
+        if (res.ok) {
+          liveDiscordQuotes = liveDiscordQuotes.filter((q) => q.issueNumber !== item.issueNumber);
+          renderDiscordQuotes();
+          app()?.showToast("🗑️ Inlägg borttaget från Hänt i Discord!");
+          return;
+        }
+        if (res.status === 401 || res.status === 403) {
+          window.open(item.issueUrl, "_blank", "noopener,noreferrer");
+          app()?.showToast("Din GitHub-token saknar 'Issues: Read and write' — öppnade inlägget på GitHub så du kan stänga det där.");
+          return;
+        }
+        app()?.showToast(`Kunde inte ta bort (HTTP ${res.status}).`);
+      } catch (_) {
+        app()?.showToast("Nätverksfel — kunde inte ta bort inlägget.");
+      } finally {
+        if (btnEl) btnEl.disabled = false;
+      }
+      return;
+    }
+
+    // Inlägg sparat i home-content.json
+    const nextQuotes = (homeContent.discordQuotes || []).filter((_, i) => i !== item.homeIdx);
+    const nextData = { ...homeContent, discordQuotes: nextQuotes };
+    if (getSavedGhToken()) {
+      await publishHomeToGitHub(nextData, btnEl);
+    } else {
+      homeContent = nextData;
+      homeHasLocalDraft = true;
+      try { localStorage.setItem(HOME_DRAFT_KEY, JSON.stringify(nextData)); } catch (_) {}
+      renderHome();
+      app()?.showToast("Borttaget i lokalt utkast — klicka Publicera live för att spara för alla.");
+    }
+  }
+
+  function renderDiscordQuotes() {
+    const quotesEl = document.getElementById("homeDiscordQuotes");
+    if (!quotesEl) return;
+
+    const homeQuotes = (Array.isArray(homeContent.discordQuotes) ? homeContent.discordQuotes : [])
+      .map((q, idx) => ({
+        source: "home",
+        homeIdx: idx,
+        quote: (q && q.quote || "").trim(),
+        who: (q && q.who || "").trim(),
+        context: (q && q.context || "").trim(),
+      }))
+      .filter((q) => q.quote);
+
+    const combined = [...liveDiscordQuotes, ...homeQuotes];
+    if (!combined.length) {
+      quotesEl.innerHTML = `<div class="dq-empty">Tyst på tavlan än så länge — klicka på <b>+ Skicka in citat</b> när någon säger något tillräckligt dumt eller legendariskt i Discord!</div>`;
+      return;
+    }
+
+    quotesEl.innerHTML = "";
+    combined.forEach((q) => {
+      const whoRaw = (q.who || "").trim();
+      const ctxRaw = (q.context || "").trim();
+      const match = whoRaw
+        ? gvState.members.find((m) => (m.name || "").toLowerCase() === whoRaw.toLowerCase())
+        : null;
+      let whoHtml = `<span class="dq-who-plain">— ${esc(whoRaw || "Anonym Horde")}</span>`;
+      if (match) {
+        const col = classColor(match.className);
+        const av = match.details && match.details.render && match.details.render.avatar;
+        whoHtml = `<button type="button" class="dq-who-btn" data-open-char="${esc(match.name)}" style="--cls-color:${col}">
+          ${av ? `<img src="${esc(av)}" alt="" loading="lazy" />` : ""}
+          <span>— ${esc(match.name)}</span>
+        </button>`;
+      }
+
+      const card = document.createElement("blockquote");
+      card.className = "dq-item";
+      card.innerHTML = `
+        <button type="button" class="dq-del-btn officer-only" title="Ta bort inlägg (Officer)">✕</button>
+        <p class="dq-quote">“${esc(q.quote)}”</p>
+        <footer class="dq-footer">
+          ${whoHtml}
+          ${ctxRaw ? `<span class="dq-context">${esc(ctxRaw)}</span>` : ""}
+        </footer>
+      `;
+      card.querySelector("[data-open-char]")?.addEventListener("click", () => openCharModal(match.name));
+      const delBtn = card.querySelector(".dq-del-btn");
+      delBtn?.addEventListener("click", () => deleteDiscordQuote(q, delBtn));
+      quotesEl.appendChild(card);
+    });
+  }
+
+  function openSubmitQuoteModal() {
+    const qEl = document.getElementById("sqQuote");
+    const wEl = document.getElementById("sqWho");
+    const cEl = document.getElementById("sqContext");
+    const errEl = document.getElementById("sqError");
+    if (qEl) qEl.value = "";
+    if (wEl) wEl.value = "";
+    if (cEl) cEl.value = "";
+    errEl?.classList.add("hidden");
+    document.getElementById("submitQuoteModal")?.classList.remove("hidden");
+    setTimeout(() => qEl?.focus(), 60);
+  }
+
+  function readSubmitQuoteForm() {
+    const quote = (document.getElementById("sqQuote")?.value || "").trim();
+    const who = (document.getElementById("sqWho")?.value || "").trim();
+    const context = (document.getElementById("sqContext")?.value || "").trim();
+    const errEl = document.getElementById("sqError");
+    if (!quote) {
+      if (errEl) {
+        errEl.textContent = "Skriv in ett citat eller en händelse först!";
+        errEl.classList.remove("hidden");
+      }
+      return null;
+    }
+    errEl?.classList.add("hidden");
+    return { quote, who, context };
   }
 
   function makeQuoteEditorRow(item) {
@@ -2247,6 +2408,33 @@
       row.querySelector(".he-quote-text")?.focus();
     });
     document.getElementById("btnQuickAddQuote")?.addEventListener("click", () => openHomeEditor(true));
+    document.getElementById("btnOpenSubmitQuote")?.addEventListener("click", openSubmitQuoteModal);
+
+    document.getElementById("btnSubmitQuoteGithub")?.addEventListener("click", () => {
+      const f = readSubmitQuoteForm();
+      if (!f) return;
+      const title = `[Citat] ${f.who ? `${f.who}: ` : ""}${f.quote.slice(0, 60)}`;
+      const lines = [`Citat: ${f.quote}`];
+      if (f.who) lines.push(`Vem: ${f.who}`);
+      if (f.context) lines.push(`Kontext: ${f.context}`);
+      const url = `${GH_NEW_ISSUE_URL}?labels=discord-quote&title=${encodeURIComponent(title)}&body=${encodeURIComponent(lines.join("\n"))}`;
+      window.open(url, "_blank", "noopener,noreferrer");
+      document.getElementById("submitQuoteModal")?.classList.add("hidden");
+      app()?.showToast("Öppnade formuläret på GitHub — klicka på 'Create' så syns citatet direkt på hemsidan!");
+    });
+
+    document.getElementById("btnCopyQuoteDiscord")?.addEventListener("click", async () => {
+      const f = readSubmitQuoteForm();
+      if (!f) return;
+      const txt = `💬 **Hänt i Discord:**\n> "${f.quote}"\n— **${f.who || "Anonym Horde"}**${f.context ? ` *(${f.context})*` : ""}`;
+      try {
+        await navigator.clipboard.writeText(txt);
+        document.getElementById("submitQuoteModal")?.classList.add("hidden");
+        app()?.showToast("📋 Kopierat! Klistra in i Discord så kan en officer lägga upp det.");
+      } catch (_) {
+        app()?.showToast("Kunde inte kopiera automatiskt — markera och kopiera texten manuellt.");
+      }
+    });
     document.getElementById("heSaveLocal")?.addEventListener("click", () => {
       homeContent = collectHomeEditorData();
       homeHasLocalDraft = true;
@@ -2419,6 +2607,7 @@
   syncOfficerUi();
   bindGuildEvents();
   loadHomeContent();
+  loadLiveDiscordQuotes();
 
   // Om data redan hann laddas innan guild-views.js kördes
   if (app() && app().getState().rawGuildData) {
