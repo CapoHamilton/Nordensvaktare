@@ -1,3 +1,8 @@
+/* === GLOBAL HIDDEN-HJÄLPKLASS === */
+.hidden {
+  display: none !important;
+}
+
 /* === OFFICERS-INLOGGNING & SYNKSTATUS === */
 body:not(.is-officer) .officer-only {
   display: none !important;
