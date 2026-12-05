@@ -28,7 +28,6 @@
       <button class="tab-btn" data-tab="roster">Spelare</button>
       <button class="tab-btn" data-tab="planner" id="tabBtnPlanner"><span id="plannerLockIcon">🔒</span> Raid Planner <span class="tab-badge officer-only hidden" id="plannerTabBadge">0</span></button>
       <button class="tab-btn" data-tab="stats">Statistik</button>
-      <button class="tab-btn" data-tab="crafting">Crafting</button>
     </nav>
 
     <div class="toolbar">
@@ -282,18 +281,6 @@
     <div class="leaderboards-grid" id="gvLeaderboards"></div>
   </section>
 
-  <!-- FLIK 4: CRAFTING (VEM KAN CRAFTA DET?) -->
-  <section class="tab-view guild-page hidden" id="tab-crafting">
-    <div class="guild-controls">
-      <div class="guild-controls-row">
-        <input type="text" id="gvCraftSearch" class="gv-search" placeholder="Sök recept eller item… (t.ex. Crusader, Flask, Elixir, Mooncloth, Arcanite, Enchant)" />
-        <div class="gv-count-status" id="gvCraftStatus"></div>
-      </div>
-      <div class="prof-chips" id="gvProfChips"></div>
-    </div>
-    <div class="craft-results" id="gvCraftResults"></div>
-  </section>
-
   <!-- MODAL: Karaktärs-Armory (3D-render, Gear, Stats, Talanger, Yrken) -->
   <div class="modal-backdrop hidden" id="charModal">
     <div class="modal char-modal">
@@ -540,6 +527,6 @@
 
   <script src="roster-data.js?v=9"></script>
   <script src="app.js?v=9"></script>
-  <script src="guild-views.js?v=10"></script>
+  <script src="guild-views.js?v=11"></script>
 </body>
 </html>
