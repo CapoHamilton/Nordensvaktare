@@ -278,6 +278,7 @@
       ...raw,
       pillars: Array.isArray(raw.pillars) ? raw.pillars : DEFAULT_HOME_CONTENT.pillars,
       rules: Array.isArray(raw.rules) ? raw.rules : DEFAULT_HOME_CONTENT.rules,
+      discordQuotes: Array.isArray(raw.discordQuotes) ? raw.discordQuotes : [],
       news: raw.news && typeof raw.news === "object"
         ? { ...DEFAULT_HOME_CONTENT.news, ...raw.news }
         : { ...DEFAULT_HOME_CONTENT.news },
@@ -400,6 +401,41 @@
           </div>
         </div>
       `).join("");
+    }
+
+    const quotesEl = document.getElementById("homeDiscordQuotes");
+    if (quotesEl) {
+      const quotes = Array.isArray(c.discordQuotes) ? c.discordQuotes.filter((q) => q && (q.quote || "").trim()) : [];
+      if (!quotes.length) {
+        quotesEl.innerHTML = `<div class="dq-empty">Tyst på tavlan än så länge — säg något tillräckligt dumt eller legendariskt i Discord så förevigar ledningen det här.</div>`;
+      } else {
+        quotesEl.innerHTML = quotes.map((q) => {
+          const whoRaw = (q.who || "").trim();
+          const ctxRaw = (q.context || "").trim();
+          const match = whoRaw
+            ? gvState.members.find((m) => (m.name || "").toLowerCase() === whoRaw.toLowerCase())
+            : null;
+          let whoHtml = `<span class="dq-who-plain">— ${esc(whoRaw || "Anonym Horde")}</span>`;
+          if (match) {
+            const col = classColor(match.className);
+            const av = match.details && match.details.render && match.details.render.avatar;
+            whoHtml = `<button type="button" class="dq-who-btn" data-open-char="${esc(match.name)}" style="--cls-color:${col}">
+              ${av ? `<img src="${esc(av)}" alt="" loading="lazy" />` : ""}
+              <span>— ${esc(match.name)}</span>
+            </button>`;
+          }
+          return `<blockquote class="dq-item">
+            <p class="dq-quote">“${esc(q.quote)}”</p>
+            <footer class="dq-footer">
+              ${whoHtml}
+              ${ctxRaw ? `<span class="dq-context">${esc(ctxRaw)}</span>` : ""}
+            </footer>
+          </blockquote>`;
+        }).join("");
+        quotesEl.querySelectorAll("[data-open-char]").forEach((btn) => {
+          btn.addEventListener("click", () => openCharModal(btn.dataset.openChar));
+        });
+      }
     }
 
     document.getElementById("homeDraftBadge")?.classList.toggle("hidden", !homeHasLocalDraft);
@@ -856,7 +892,27 @@
     }
   }
 
-  function openHomeEditor() {
+  function makeQuoteEditorRow(item) {
+    const row = document.createElement("div");
+    row.className = "he-item-row he-quote-row";
+    row.innerHTML = `
+      <div class="he-item-fields">
+        <textarea class="he-quote-text" rows="2" placeholder="Citat eller händelse, t.ex. &quot;Jag lovar, jag pullade inte!&quot;"></textarea>
+        <div class="he-quote-meta-inputs">
+          <input type="text" class="he-quote-who" placeholder="Vem (t.ex. spelarnamn)" />
+          <input type="text" class="he-quote-ctx" placeholder="Kontext / datum (t.ex. UBRS • 5 dec)" />
+        </div>
+      </div>
+      <button type="button" class="btn btn-xs btn-ghost he-remove-btn" title="Ta bort citat">✕</button>
+    `;
+    row.querySelector(".he-quote-text").value = (item && item.quote) || "";
+    row.querySelector(".he-quote-who").value = (item && item.who) || "";
+    row.querySelector(".he-quote-ctx").value = (item && item.context) || "";
+    row.querySelector(".he-remove-btn").addEventListener("click", () => row.remove());
+    return row;
+  }
+
+  function openHomeEditor(focusQuotes = false) {
     const c = homeContent;
     const n = c.news || DEFAULT_HOME_CONTENT.news;
     document.getElementById("heNewsEnabled").checked = Boolean(n.enabled);
@@ -884,9 +940,22 @@
     rList.innerHTML = "";
     (c.rules || []).forEach((r) => rList.appendChild(makeEditorItemRow(r)));
 
+    const qList = document.getElementById("heQuotesList");
+    if (qList) {
+      qList.innerHTML = "";
+      (c.discordQuotes || []).forEach((q) => qList.appendChild(makeQuoteEditorRow(q)));
+    }
+
     document.getElementById("heGhToken").value = "";
     syncTokenUi();
     document.getElementById("homeEditModal").classList.remove("hidden");
+
+    if (focusQuotes && qList) {
+      const newRow = makeQuoteEditorRow({ quote: "", who: "", context: "" });
+      qList.prepend(newRow);
+      document.getElementById("heDiscordQuotesSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      setTimeout(() => newRow.querySelector(".he-quote-text")?.focus(), 120);
+    }
   }
 
   function collectHomeEditorData() {
@@ -916,6 +985,11 @@
       rulesTitle: document.getElementById("heRulesTitle").value.trim(),
       pillars: readRows("hePillarsList"),
       rules: readRows("heRulesList"),
+      discordQuotes: Array.from(document.querySelectorAll("#heQuotesList .he-quote-row")).map((row) => ({
+        quote: row.querySelector(".he-quote-text").value.trim(),
+        who: row.querySelector(".he-quote-who").value.trim(),
+        context: row.querySelector(".he-quote-ctx").value.trim(),
+      })).filter((x) => x.quote),
     };
   }
 
@@ -2165,6 +2239,14 @@
     document.getElementById("heAddRule")?.addEventListener("click", () => {
       document.getElementById("heRulesList")?.appendChild(makeEditorItemRow({ title: "", text: "" }));
     });
+    document.getElementById("heAddQuote")?.addEventListener("click", () => {
+      const qList = document.getElementById("heQuotesList");
+      if (!qList) return;
+      const row = makeQuoteEditorRow({ quote: "", who: "", context: "" });
+      qList.prepend(row);
+      row.querySelector(".he-quote-text")?.focus();
+    });
+    document.getElementById("btnQuickAddQuote")?.addEventListener("click", () => openHomeEditor(true));
     document.getElementById("heSaveLocal")?.addEventListener("click", () => {
       homeContent = collectHomeEditorData();
       homeHasLocalDraft = true;
