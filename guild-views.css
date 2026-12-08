@@ -2609,3 +2609,127 @@ body:not(.is-officer) .officer-only {
   height: 100%;
   background: linear-gradient(90deg, #991b1b, #c29547);
 }
+
+/* === FLIK 5: CRAFTING (LV 50+ BiS & RAID CONSUMABLES) === */
+.craft-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.craft-cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.craft-cat-chip {
+  background: #171411;
+  border: 1px solid #332b24;
+  color: #dfd4c5;
+  border-radius: 3px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.craft-cat-chip:hover {
+  background: #221d19;
+  border-color: var(--gold);
+}
+
+.craft-cat-chip.active {
+  background: rgba(153, 27, 27, 0.34);
+  border-color: var(--horde);
+  color: #ffffff;
+}
+
+#gvProfChips .prof-chip {
+  background: #14110f;
+  border: 1px solid #2e2620;
+  color: #d6cab9;
+  border-radius: 3px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#gvProfChips .prof-chip:hover {
+  border-color: var(--gold);
+}
+
+#gvProfChips .prof-chip.active {
+  background: rgba(194, 149, 71, 0.2);
+  border-color: var(--gold);
+  color: #ffffff;
+}
+
+.recipe-card.recipe-missing {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.recipe-note {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.recipe-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+}
+
+.recipe-roles {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.craft-role-tag {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 1px 6px;
+  border-radius: 2px;
+  background: #1b1714;
+  border: 1px solid #342b24;
+  color: #cabda9;
+}
+
+.craft-role-tag.role-melee { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+.craft-role-tag.role-caster { border-color: rgba(168, 85, 247, 0.45); color: #d8b4fe; }
+.craft-role-tag.role-healer { border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+.craft-role-tag.role-tank { border-color: rgba(96, 165, 250, 0.45); color: #93c5fd; }
+.craft-role-tag.role-utility { border-color: rgba(194, 149, 71, 0.45); color: var(--gold); }
+
+.recipe-maker-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.recipe-maker-count.has {
+  color: var(--gold);
+}
+
+.maker-active-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #22c55e;
+  margin-right: 4px;
+  vertical-align: middle;
+}
