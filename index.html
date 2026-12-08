@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Cinzel:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css?v=9" />
-  <link rel="stylesheet" href="guild-views.css?v=15" />
+  <link rel="stylesheet" href="guild-views.css?v=16" />
 </head>
 <body>
   <header class="topbar">
@@ -27,6 +27,7 @@
       <button class="tab-btn active" data-tab="home">Hem</button>
       <button class="tab-btn" data-tab="roster">Spelare</button>
       <button class="tab-btn" data-tab="kills">Raids &amp; Dungeons</button>
+      <button class="tab-btn" data-tab="crafting">Crafting</button>
       <button class="tab-btn" data-tab="planner" id="tabBtnPlanner"><span id="plannerLockIcon">🔒</span> Raid Planner <span class="tab-badge officer-only hidden" id="plannerTabBadge">0</span></button>
       <button class="tab-btn" data-tab="stats">Statistik</button>
     </nav>
@@ -317,6 +318,34 @@
     <div class="dungeon-kills-grid" id="gvDungeonKills"></div>
   </section>
 
+  <!-- FLIK 5: CRAFTING (LV 50+ BiS & RAID CONSUMABLES) -->
+  <section class="tab-view guild-page hidden" id="tab-crafting">
+    <div class="stats-kpi-grid" id="gvCraftKpis"></div>
+
+    <div class="guild-controls craft-controls">
+      <div class="guild-controls-row">
+        <input type="text" id="gvCraftSearch" class="gv-search" placeholder="Sök BiS-recept, enchant, flask, effekt eller spelarnamn… (t.ex. Crusader, Mongoose, Flask, Lionheart)" />
+        <select id="gvCraftRole" class="gv-select" aria-label="Filtrera på roll">
+          <option value="all">Alla roller</option>
+          <option value="melee">Melee DPS</option>
+          <option value="caster">Caster DPS</option>
+          <option value="healer">Healer</option>
+          <option value="tank">Tank</option>
+          <option value="utility">Utility / PvP</option>
+        </select>
+        <label class="chip-toggle" title="Avmarkera för att även se vilka BiS-recept ingen i guilden lärt sig än">
+          <input type="checkbox" id="gvCraftOnlyKnown" checked />
+          <span>Bara guilden kan göra</span>
+        </label>
+        <div class="gv-count-status" id="gvCraftStatus"></div>
+      </div>
+      <div class="craft-cat-chips" id="gvCraftCatChips"></div>
+      <div class="prof-chips" id="gvProfChips"></div>
+    </div>
+
+    <div class="craft-results-grid" id="gvCraftResults"></div>
+  </section>
+
   <!-- MODAL: Karaktärs-Armory (3D-render, Gear, Stats, Talanger, Yrken) -->
   <div class="modal-backdrop hidden" id="charModal">
     <div class="modal char-modal">
@@ -563,6 +592,6 @@
 
   <script src="roster-data.js?v=9"></script>
   <script src="app.js?v=9"></script>
-  <script src="guild-views.js?v=18"></script>
+  <script src="guild-views.js?v=19"></script>
 </body>
 </html>
