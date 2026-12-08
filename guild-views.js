@@ -236,7 +236,7 @@
 
   // === FLIKBYTARE ===
   function switchTab(tabName, updateHash = true) {
-    const valid = ["home", "roster", "kills", "planner", "stats"];
+    const valid = ["home", "roster", "kills", "crafting", "planner", "stats"];
     const target = valid.includes(tabName) ? tabName : "home";
 
     if (target === "planner" && !isOfficerLoggedIn()) {
@@ -266,6 +266,7 @@
     if (target === "home") renderHome();
     if (target === "planner") app()?.syncSharedComp?.();
     if (target === "kills") renderKills();
+    if (target === "crafting") renderCrafting();
     if (target === "stats") renderStats();
     if (target === "roster") renderRosterGrid();
   }
@@ -1969,107 +1970,475 @@
     });
   }
 
-  // === FLIK 4: CRAFTING ===
-  function renderProfChips() {
-    const wrap = document.getElementById("gvProfChips");
-    if (!wrap) return;
-    const allProfs = ["all", ...CRAFT_PROFS];
-    wrap.innerHTML = "";
-    for (const prof of allProfs) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "prof-chip" + (gvState.craftFilter.prof === prof ? " active" : "");
-      btn.textContent = prof === "all" ? "Alla yrken" : prof;
-      btn.addEventListener("click", () => {
-        gvState.craftFilter.prof = prof;
-        renderProfChips();
-        renderCrafting();
+  // === FLIK 5: CRAFTING (LV 50+ BiS & RAID CONSUMABLES) ===
+  const CRAFT_CATEGORIES = [
+    { key: "all", label: "Alla BiS (50+)" },
+    { key: "flasks", label: "🧪 Flasks & Elixirs" },
+    { key: "potions", label: "⚗️ Potions & Transmute" },
+    { key: "enchants", label: "✨ BiS Enchants" },
+    { key: "food", label: "🍖 Raid-Mat & Oils/Stones" },
+    { key: "gear", label: "🛡️ BiS Gear (50+)" },
+    { key: "eng", label: "💣 Raid Engineering" },
+  ];
+
+  const CRAFT_ROLE_LABELS = {
+    melee: "Melee",
+    caster: "Caster",
+    healer: "Healer",
+    tank: "Tank",
+    utility: "Utility / PvP",
+  };
+
+  // Kuraterad lista över Lv 50+ BiS-recept, Raid Consumables & Enchants (Classic + WoW Forever)
+  // Format: [name, prof, cat, roles[], note]
+  const BIS_CRAFT_CATALOG = [
+    // --- ALCHEMY: FLASKS & ELIXIRS ---
+    ["Flask of the Titans", "Alchemy", "flasks", ["tank"], "+1200 Max HP i 2h (kvar efter död)"],
+    ["Flask of Supreme Power", "Alchemy", "flasks", ["caster"], "+150 Spell Damage i 2h (kvar efter död)"],
+    ["Flask of Distilled Wisdom", "Alchemy", "flasks", ["healer", "caster"], "+2000 Max Mana i 2h (kvar efter död)"],
+    ["Flask of Chromatic Resistance", "Alchemy", "flasks", ["tank", "utility"], "+25 All Resistances i 2h"],
+    ["Elixir of the Mongoose", "Alchemy", "flasks", ["melee", "tank"], "+25 Agi & +2% Crit (BiS Melee/Hunter)"],
+    ["Elixir of Giants", "Alchemy", "flasks", ["melee", "tank"], "+25 Strength i 1h"],
+    ["Elixir of Greater Agility", "Alchemy", "flasks", ["melee", "tank"], "+25 Agility i 1h"],
+    ["Greater Arcane Elixir", "Alchemy", "flasks", ["caster"], "+35 Spell Damage i 1h"],
+    ["Arcane Elixir", "Alchemy", "flasks", ["caster"], "+20 Spell Damage i 1h"],
+    ["Elixir of Shadow Power", "Alchemy", "flasks", ["caster"], "+40 Shadow Damage (Warlock/Shadow Priest)"],
+    ["Elixir of Greater Firepower", "Alchemy", "flasks", ["caster"], "+40 Fire Damage i 30 min"],
+    ["Elixir of Frost Power", "Alchemy", "flasks", ["caster"], "+15 Frost Damage (Mage)"],
+    ["Elixir of Holy Power", "Alchemy", "flasks", ["healer", "caster"], "WoW Forever — Holy Spell/Healing Power"],
+    ["Elixir of the Owl", "Alchemy", "flasks", ["healer", "caster"], "WoW Forever — Intellect & Spirit/MP5"],
+    ["Greater Cleric's Elixir", "Alchemy", "flasks", ["healer"], "WoW Forever — Healing Power"],
+    ["Mageblood Potion", "Alchemy", "flasks", ["healer", "caster"], "+12 MP5 i 1h (BiS Healer/Caster)"],
+    ["Elixir of Fortitude", "Alchemy", "flasks", ["tank"], "+120 Max HP i 1h"],
+    ["Elixir of Superior Defense", "Alchemy", "flasks", ["tank"], "+450 Armor i 1h"],
+    ["Gift of Arthas", "Alchemy", "flasks", ["tank"], "+10 Shadow Res & +8 phys dmg debuff på attacker"],
+    ["Elixir of Brute Force", "Alchemy", "flasks", ["melee", "tank"], "+18 Str & +18 Sta i 1h"],
+    ["Elixir of Demonslaying", "Alchemy", "flasks", ["melee"], "+265 Attack Power mot demoner"],
+
+    // --- ALCHEMY: POTIONS & TRANSMUTE ---
+    ["Major Mana Potion", "Alchemy", "potions", ["healer", "caster"], "Återställer 1350–2250 mana"],
+    ["Major Healing Potion", "Alchemy", "potions", ["tank", "melee", "healer", "caster"], "Återställer 1050–1750 HP"],
+    ["Major Rejuvenation Potion", "Alchemy", "potions", ["healer", "tank"], "HP + Mana samtidigt"],
+    ["Mighty Rage Potion", "Alchemy", "potions", ["melee", "tank"], "+45–75 Rage & +60 Str (BiS Warrior)"],
+    ["Greater Stoneshield Potion", "Alchemy", "potions", ["tank"], "+2000 Armor i 2 min (BiS Tank)"],
+    ["Limited Invulnerability Potion", "Alchemy", "potions", ["tank", "melee", "caster", "healer"], "Immun mot fysisk skada i 6 sek (LIP)"],
+    ["Free Action Potion", "Alchemy", "potions", ["utility", "melee", "tank"], "Immun mot stuns & roots i 30 sek (FAP)"],
+    ["Living Action Potion", "Alchemy", "potions", ["utility", "melee", "tank"], "Tar bort & ger immunitet mot stuns/roots"],
+    ["Restorative Potion", "Alchemy", "potions", ["utility", "tank", "healer"], "Dispelar 1 magic/curse/poison/disease var 5:e sek"],
+    ["Purification Potion", "Alchemy", "potions", ["utility"], "Tar bort curse, disease & poison"],
+    ["Greater Fire Protection Potion", "Alchemy", "potions", ["tank", "melee", "caster", "healer"], "Absorberar 1950–3250 Fire dmg (GFPP)"],
+    ["Greater Nature Protection Potion", "Alchemy", "potions", ["tank", "melee", "caster", "healer"], "Absorberar 1950–3250 Nature dmg (GNPP)"],
+    ["Greater Shadow Protection Potion", "Alchemy", "potions", ["tank", "melee", "caster", "healer"], "Absorberar 1950–3250 Shadow dmg (GSPP)"],
+    ["Greater Frost Protection Potion", "Alchemy", "potions", ["tank", "melee", "caster", "healer"], "Absorberar 1950–3250 Frost dmg"],
+    ["Greater Arcane Protection Potion", "Alchemy", "potions", ["tank", "melee", "caster", "healer"], "Absorberar 1950–3250 Arcane dmg"],
+    ["Transmute: Arcanite", "Alchemy", "potions", ["utility"], "Endgame-material till BiS-vapen & Lionheart"],
+    ["Transmute: Undeath to Water", "Alchemy", "potions", ["utility"], "Essence of Water (BiS-crafts & enchants)"],
+    ["Transmute: Water to Air", "Alchemy", "potions", ["utility"], "Essence of Air (Agility-enchants & BiS)"],
+    ["Transmute: Earth to Water", "Alchemy", "potions", ["utility"], "Essence of Water"],
+
+    // --- ENCHANTING: BiS ENCHANTS ---
+    ["Enchant Weapon - Crusader", "Enchanting", "enchants", ["melee", "tank"], "Proc: +100 Str & 75–125 heal (BiS Melee)"],
+    ["Enchant Weapon - Agility", "Enchanting", "enchants", ["melee", "tank"], "+15 Agility på 1H-vapen"],
+    ["Enchant 2H Weapon - Agility", "Enchanting", "enchants", ["melee"], "+25 Agility på 2H-vapen (BiS Hunter/Feral)"],
+    ["Enchant Weapon - Spell Power", "Enchanting", "enchants", ["caster"], "+30 Spell Damage på vapen (BiS Caster)"],
+    ["Enchant Weapon - Healing Power", "Enchanting", "enchants", ["healer"], "+55 Healing Power på vapen (BiS Healer)"],
+    ["Enchant Weapon - Mighty Intellect", "Enchanting", "enchants", ["healer", "caster"], "+22 Intellect på vapen"],
+    ["Enchant Weapon - Mighty Spirit", "Enchanting", "enchants", ["healer"], "+20 Spirit på vapen"],
+    ["Enchant Weapon - Strength", "Enchanting", "enchants", ["melee", "tank"], "+15 Strength på vapen"],
+    ["Enchant Weapon - Lifestealing", "Enchanting", "enchants", ["melee", "utility"], "Livstjälande proc"],
+    ["Enchant 2H Weapon - Superior Impact", "Enchanting", "enchants", ["melee"], "+9 Weapon Damage på 2H"],
+    ["Enchant 2H Weapon - Major Intellect", "Enchanting", "enchants", ["healer", "caster"], "+9 Intellect på 2H"],
+    ["Enchant 2H Weapon - Major Spirit", "Enchanting", "enchants", ["healer"], "+9 Spirit på 2H"],
+    ["Enchant Chest - Greater Stats", "Enchanting", "enchants", ["melee", "tank", "caster", "healer"], "+4 All Stats (BiS Chest)"],
+    ["Enchant Chest - Stats", "Enchanting", "enchants", ["melee", "tank", "caster", "healer"], "+3 All Stats"],
+    ["Enchant Chest - Major Health", "Enchanting", "enchants", ["tank"], "+100 Health på Chest"],
+    ["Enchant Chest - Major Mana", "Enchanting", "enchants", ["healer", "caster"], "+100 Mana på Chest"],
+    ["Enchant Bracer - Superior Strength", "Enchanting", "enchants", ["melee", "tank"], "+9 Strength (BiS Melee/Tank)"],
+    ["Enchant Bracer - Superior Stamina", "Enchanting", "enchants", ["tank"], "+9 Stamina (BiS Tank)"],
+    ["Enchant Bracer - Healing Power", "Enchanting", "enchants", ["healer"], "+24 Healing Power (BiS Healer)"],
+    ["Enchant Bracer - Mana Regeneration", "Enchanting", "enchants", ["healer", "caster"], "+4 MP5 (BiS Healer/Caster)"],
+    ["Enchant Bracer - Superior Agility", "Enchanting", "enchants", ["melee"], "WoW Forever — Superior Agility på Bracer"],
+    ["Enchant Bracer - Greater Intellect", "Enchanting", "enchants", ["caster", "healer"], "+7 Intellect på Bracer"],
+    ["Enchant Bracer - Superior Spirit", "Enchanting", "enchants", ["healer"], "+9 Spirit på Bracer"],
+    ["Enchant Gloves - Greater Agility", "Enchanting", "enchants", ["melee"], "+7 Agility (BiS Rogue/Hunter/Fury)"],
+    ["Enchant Gloves - Greater Strength", "Enchanting", "enchants", ["melee", "tank"], "+7 Strength (BiS Warrior)"],
+    ["Enchant Gloves - Minor Haste", "Enchanting", "enchants", ["melee", "tank"], "+1% Attack Speed"],
+    ["Enchant Gloves - Threat", "Enchanting", "enchants", ["tank"], "+2% Threat (BiS Main Tank)"],
+    ["Enchant Gloves - Shadow Power", "Enchanting", "enchants", ["caster"], "+20 Shadow Damage"],
+    ["Enchant Gloves - Fire Power", "Enchanting", "enchants", ["caster"], "+20 Fire Damage"],
+    ["Enchant Gloves - Frost Power", "Enchanting", "enchants", ["caster"], "+20 Frost Damage"],
+    ["Enchant Gloves - Healing Power", "Enchanting", "enchants", ["healer"], "+30 Healing Power (BiS Healer)"],
+    ["Enchant Gloves - Superior Agility", "Enchanting", "enchants", ["melee"], "+15 Agility (BiS Melee/Hunter)"],
+    ["Enchant Boots - Minor Speed", "Enchanting", "enchants", ["melee", "caster", "healer", "tank"], "+8% Movement Speed (BiS för alla)"],
+    ["Enchant Boots - Greater Agility", "Enchanting", "enchants", ["melee"], "+7 Agility på Boots"],
+    ["Enchant Boots - Greater Stamina", "Enchanting", "enchants", ["tank"], "+7 Stamina på Boots"],
+    ["Enchant Cloak - Lesser Agility", "Enchanting", "enchants", ["melee"], "+3 Agility (BiS Cloak)"],
+    ["Enchant Cloak - Superior Defense", "Enchanting", "enchants", ["tank"], "+70 Armor (BiS Tank)"],
+    ["Enchant Cloak - Greater Resistance", "Enchanting", "enchants", ["tank", "utility"], "+5 All Resistances"],
+    ["Enchant Cloak - Greater Fire Resistance", "Enchanting", "enchants", ["tank", "utility"], "+15 Fire Resistance"],
+    ["Enchant Cloak - Greater Nature Resistance", "Enchanting", "enchants", ["tank", "utility"], "+15 Nature Resistance"],
+    ["Enchant Cloak - Dodge", "Enchanting", "enchants", ["tank"], "+1% Dodge (BiS Tank)"],
+    ["Enchant Cloak - Subtlety", "Enchanting", "enchants", ["caster", "healer", "melee"], "-2% Threat (BiS DPS/Healer)"],
+    ["Enchant Shield - Greater Stamina", "Enchanting", "enchants", ["tank"], "+7 Stamina (BiS Tank Shield)"],
+    ["Enchant Shield - Superior Spirit", "Enchanting", "enchants", ["healer"], "+9 Spirit på Shield"],
+    ["Enchant Necklace - Spell Power", "Enchanting", "enchants", ["caster"], "WoW Forever — Spell Power på Neck"],
+    ["Enchant Necklace - Healing Power", "Enchanting", "enchants", ["healer"], "WoW Forever — Healing Power på Neck"],
+
+    // --- RAID-MAT, OILS & STONES ---
+    ["Grilled Squid", "Cooking", "food", ["melee"], "+10 Agility i 10 min (BiS Rogue/Hunter/Feral)"],
+    ["Smoked Desert Dumplings", "Cooking", "food", ["melee", "tank"], "+20 Strength i 15 min (BiS Warrior)"],
+    ["Blessed Sunfruit", "Cooking", "food", ["melee", "tank"], "+10 Strength i 10 min"],
+    ["Nightfin Soup", "Cooking", "food", ["healer", "caster"], "+8 MP5 i 10 min (BiS Healer/Caster)"],
+    ["Runn Tum Tuber Surprise", "Cooking", "food", ["caster", "healer"], "+10 Intellect i 10 min"],
+    ["Dirge's Kickin' Chimaerok Chops", "Cooking", "food", ["tank"], "+25 Stamina i 15 min (BiS Tank)"],
+    ["Tender Wolf Steak", "Cooking", "food", ["tank", "melee"], "+12 Stamina & +12 Spirit"],
+    ["Monster Omelette", "Cooking", "food", ["tank", "melee"], "+12 Stamina & +12 Spirit"],
+    ["Brilliant Wizard Oil", "Enchanting", "food", ["caster"], "+36 Spell Damage & +1% Spell Crit (BiS Caster)"],
+    ["Brilliant Mana Oil", "Enchanting", "food", ["healer"], "+12 MP5 & +25 Healing Power (BiS Healer)"],
+    ["Wizard Oil", "Enchanting", "food", ["caster"], "+24 Spell Damage på vapen"],
+    ["Lesser Mana Oil", "Enchanting", "food", ["healer", "caster"], "+8 MP5 på vapen"],
+    ["Elemental Sharpening Stone", "Blacksmithing", "food", ["melee"], "+2% Melee Crit i 30 min (BiS Offhand/2H)"],
+    ["Dense Sharpening Stone", "Blacksmithing", "food", ["melee"], "+8 Weapon Damage i 30 min"],
+    ["Dense Weightstone", "Blacksmithing", "food", ["melee"], "+8 Blunt Weapon Damage i 30 min"],
+
+    // --- BiS GEAR (LV 50+): BLACKSMITHING ---
+    ["Lionheart Helm", "Blacksmithing", "gear", ["melee"], "BiS Fury Warrior-hjälm (+2% Hit, +2% Crit, +18 Str)"],
+    ["Titanic Leggings", "Blacksmithing", "gear", ["melee"], "BiS Fury Warrior-byxor (+2% Hit, +1% Crit, +30 Str)"],
+    ["Stronghold Gauntlets", "Blacksmithing", "gear", ["tank", "melee"], "Pre-BiS/PvP Plate Gloves (Immune Disarm, +1% Crit)"],
+    ["Nightfall", "Blacksmithing", "gear", ["melee", "caster"], "Raid-support 2H Axe (+15% Spell Damage debuff på boss)"],
+    ["Annihilator", "Blacksmithing", "gear", ["melee", "tank"], "Armor-shred debuff 1H Axe"],
+    ["Arcanite Reaper", "Blacksmithing", "gear", ["melee", "utility"], "Ikonisk 2H PvP/Pre-BiS Axe"],
+    ["Sulfuron Hammer", "Blacksmithing", "gear", ["melee"], "Bas-hammaren till Legendary Sulfuras"],
+    ["Dark Iron Helm", "Blacksmithing", "gear", ["tank"], "Fire Resistance Tank Helm"],
+    ["Dark Iron Bracers", "Blacksmithing", "gear", ["tank"], "Fire Resistance Tank Bracers"],
+    ["Dark Iron Leggings", "Blacksmithing", "gear", ["tank"], "Fire Resistance Tank Leggings"],
+    ["Dark Iron Boots", "Blacksmithing", "gear", ["tank"], "Fire Resistance Tank Boots"],
+    ["Dark Iron Gauntlets", "Blacksmithing", "gear", ["tank"], "Fire Resistance Tank Gauntlets"],
+    ["Enchanted Thorium Breastplate", "Blacksmithing", "gear", ["tank"], "Pre-BiS Tank Chest"],
+    ["Enchanted Thorium Helm", "Blacksmithing", "gear", ["tank"], "Pre-BiS Tank Helm"],
+    ["Enchanted Thorium Leggings", "Blacksmithing", "gear", ["tank"], "Pre-BiS Tank Leggings"],
+    ["Whitesoul Helm", "Blacksmithing", "gear", ["healer"], "Pre-BiS Plate Healing Helm"],
+    ["Sageblade", "Blacksmithing", "gear", ["caster"], "BiS Spell Damage-svärd"],
+    ["Blackguard", "Blacksmithing", "gear", ["tank"], "Tank-svärd med Parry/Stamina"],
+    ["Thorium Shield Spike", "Blacksmithing", "gear", ["tank"], "Extra skada & threat på sköld-block"],
+
+    // --- BiS GEAR (LV 50+): LEATHERWORKING ---
+    ["Devilsaur Gauntlets", "Leatherworking", "gear", ["melee"], "Pre-BiS Melee DPS (2-set: +2% Hit)"],
+    ["Devilsaur Leggings", "Leatherworking", "gear", ["melee"], "Pre-BiS Melee DPS (2-set: +2% Hit)"],
+    ["Hide of the Wild", "Leatherworking", "gear", ["healer"], "BiS Healer Cloak (+42 Healing Power)"],
+    ["Shifting Cloak", "Leatherworking", "gear", ["melee", "tank"], "Pre-BiS/BiS Agility & Dodge Cloak"],
+    ["Onyxia Scale Cloak", "Leatherworking", "gear", ["tank", "melee", "caster", "healer"], "Obligatorisk mot Shadow Flame (BWL)"],
+    ["Black Dragonscale Breastplate", "Leatherworking", "gear", ["melee"], "Pre-BiS Hunter/Enhancement Mail Set"],
+    ["Black Dragonscale Shoulders", "Leatherworking", "gear", ["melee"], "Pre-BiS Hunter/Enhancement Mail Set"],
+    ["Black Dragonscale Leggings", "Leatherworking", "gear", ["melee"], "Pre-BiS Hunter/Enhancement Mail Set"],
+    ["Black Dragonscale Boots", "Leatherworking", "gear", ["melee"], "Pre-BiS Hunter/Enhancement Mail Set"],
+    ["Corehound Belt", "Leatherworking", "gear", ["healer"], "BiS Leather Healing Belt (+62 Healing)"],
+    ["Corehound Boots", "Leatherworking", "gear", ["tank", "melee"], "Fire Resistance Leather Boots"],
+    ["Chromatic Cloak", "Leatherworking", "gear", ["tank", "utility"], "All-Resistance Tank Cloak"],
+    ["Chromatic Gauntlets", "Leatherworking", "gear", ["melee"], "BiS Mail DPS Gauntlets"],
+    ["Helm of Fire", "Leatherworking", "gear", ["utility"], "Fire Resistance / Utility"],
+    ["Stormshroud Armor", "Leatherworking", "gear", ["melee"], "Pre-BiS Rogue/Feral Leather"],
+    ["Stormshroud Pants", "Leatherworking", "gear", ["melee"], "Pre-BiS Rogue/Feral Leather"],
+    ["Stormshroud Shoulders", "Leatherworking", "gear", ["melee"], "Pre-BiS Rogue/Feral Leather"],
+    ["Warbear Harness", "Leatherworking", "gear", ["tank"], "Pre-BiS Feral Druid Tank"],
+    ["Warbear Woolies", "Leatherworking", "gear", ["tank"], "Pre-BiS Feral Druid Tank"],
+
+    // --- BiS GEAR (LV 50+): TAILORING ---
+    ["Robe of the Archmage", "Tailoring", "gear", ["caster"], "BiS Mage Chest (+40 SP, +1% Crit, Mana-use)"],
+    ["Truefaith Vestments", "Tailoring", "gear", ["healer"], "BiS Priest Chest (+73 Healing, +6 MP5)"],
+    ["Robe of the Void", "Tailoring", "gear", ["caster"], "BiS Warlock Chest (+46 Shadow Damage)"],
+    ["Bloodvine Vest", "Tailoring", "gear", ["caster"], "BiS Caster DPS (+2% Spell Hit, +27 SP)"],
+    ["Bloodvine Leggings", "Tailoring", "gear", ["caster"], "BiS Caster DPS (+1% Spell Hit, +37 SP)"],
+    ["Bloodvine Boots", "Tailoring", "gear", ["caster"], "BiS Caster DPS (+1% Spell Hit, +19 SP)"],
+    ["Felcloth Gloves", "Tailoring", "gear", ["caster"], "Pre-BiS Warlock/Shadow Priest (+33 Shadow Dmg)"],
+    ["Felcloth Hood", "Tailoring", "gear", ["caster"], "Pre-BiS Shadow Damage Helm (+30 Shadow Dmg)"],
+    ["Felcloth Pants", "Tailoring", "gear", ["caster"], "Pre-BiS Shadow Damage Pants (+26 Shadow Dmg)"],
+    ["Felcloth Robe", "Tailoring", "gear", ["caster"], "Pre-BiS Shadow Damage Robe"],
+    ["Felcloth Shoulders", "Tailoring", "gear", ["caster"], "Pre-BiS Shadow Damage Shoulders"],
+    ["Gloves of Spell Mastery", "Tailoring", "gear", ["caster"], "BiS +2% Spell Crit Gloves"],
+    ["Flarecore Gloves", "Tailoring", "gear", ["caster", "tank"], "Fire Resistance Cloth Gloves"],
+    ["Flarecore Mantle", "Tailoring", "gear", ["caster", "tank"], "Fire Resistance Cloth Shoulders"],
+    ["Flarecore Robe", "Tailoring", "gear", ["caster", "tank"], "Fire Resistance Cloth Robe"],
+    ["Flarecore Leggings", "Tailoring", "gear", ["caster", "tank"], "Fire Resistance Cloth Leggings"],
+    ["Mooncloth", "Tailoring", "gear", ["utility"], "Endgame-tyg till väskor & BiS-gear"],
+    ["Mooncloth Bag", "Tailoring", "gear", ["utility"], "16-slot väska"],
+    ["Bottomless Bag", "Tailoring", "gear", ["utility"], "18-slot BiS-väska"],
+    ["Mooncloth Robe", "Tailoring", "gear", ["healer"], "Pre-BiS Healing Robe"],
+    ["Mooncloth Boots", "Tailoring", "gear", ["healer"], "Pre-BiS Healing Boots"],
+    ["Mooncloth Gloves", "Tailoring", "gear", ["healer"], "Pre-BiS Healing Gloves"],
+    ["Belt of the Archmage", "Tailoring", "gear", ["caster"], "Pre-BiS/BiS Caster Belt"],
+
+    // --- RAID ENGINEERING ---
+    ["Goblin Sapper Charge", "Engineering", "eng", ["melee", "tank", "caster", "utility"], "BiS AoE-burst i raids (450–750 Fire dmg)"],
+    ["Dense Dynamite", "Engineering", "eng", ["melee", "tank", "caster", "utility"], "Extra AoE-skada utan att tappa autos"],
+    ["Thorium Grenade", "Engineering", "eng", ["utility", "tank", "melee"], "3 sek AoE-stun & skada"],
+    ["Force Reactive Disk", "Engineering", "eng", ["tank"], "BiS AoE-threat sköld för Tanks"],
+    ["Biznicks 247x128 Accurascope", "Engineering", "eng", ["melee"], "+3% Ranged Hit Scope (BiS Hunter)"],
+    ["Sniper Scope", "Engineering", "eng", ["melee"], "+7 Ranged Weapon Damage Scope"],
+    ["Arcanite Dragonling", "Engineering", "eng", ["melee", "caster"], "Flame Buffet-debuff (+Fire dmg på boss)"],
+    ["Gnomish Battle Chicken", "Engineering", "eng", ["melee", "tank"], "+5% Party Attack Speed buff!"],
+    ["Masterwork Target Dummy", "Engineering", "eng", ["tank", "utility"], "Räddar wipe vid tank-död / trash"],
+    ["Field Repair Bot 74A", "Engineering", "eng", ["utility"], "Reparera gear mitt i raiden"],
+    ["Thorium Shells", "Engineering", "eng", ["melee"], "BiS ammunition (Guns)"],
+    ["Goblin Jumper Cables XL", "Engineering", "eng", ["utility", "healer"], "Wipe-recovery ress efter fight"],
+    ["Ultra-Flash Shadow Reflector", "Engineering", "eng", ["utility"], "Reflekterar Shadow-spells (PvP/Raid)"],
+    ["Gyrofreeze Ice Reflector", "Engineering", "eng", ["utility"], "Reflekterar Frost-spells"],
+    ["Hyper-Radiant Flame Reflector", "Engineering", "eng", ["utility"], "Reflekterar Fire-spells"],
+  ];
+
+  // Fångar även WoW Forever-unika Lv 50+ endgame-recept automatiskt (utan att släppa in låglevel-skräp)
+  const LOW_LEVEL_BLOCK_RX = /\b(minor|lesser|weak|small|light|coarse|rough|linen|wool|silk|copper|bronze|tin|silver|iron|spotted|boiled|charred|roasted|slitherskin|brilliant smallfish|longjaw|bristle|loch|rainbow fin|discolored|water breathing|swim speed|catseye|detect|frost oil|shadow oil|rage potion|healing potion|mana potion)\b/i;
+
+  function classifyExtraEndgameRecipe(recipe, prof) {
+    const r = String(recipe || "");
+    const low = r.toLowerCase();
+    if (LOW_LEVEL_BLOCK_RX.test(low) && !/minor speed|minor haste|lesser agility|lesser mana oil/i.test(low)) return null;
+
+    if (prof === "Alchemy") {
+      if (/^flask of /i.test(r)) return { cat: "flasks", roles: ["caster", "healer", "tank"], note: "Endgame Flask (2h)" };
+      if (/^greater .+ protection potion$/i.test(r)) return { cat: "potions", roles: ["tank", "melee", "caster", "healer"], note: "Raid Protection Potion" };
+      if (/^major .+ potion$/i.test(r)) return { cat: "potions", roles: ["healer", "caster", "tank"], note: "Endgame Raid Potion" };
+      if (/^transmute:/i.test(r)) return { cat: "potions", roles: ["utility"], note: "Endgame Transmute" };
+      if (/^(greater |elixir of (greater |superior |major |supreme |holy |shadow |fire |frost |the ))/i.test(r) && !/fortitude|defense|intellect|spirit|strength|wisdom/i.test(low)) {
+        return { cat: "flasks", roles: ["melee", "caster", "healer"], note: "Endgame Elixir" };
+      }
+    }
+    if (prof === "Enchanting") {
+      if (/^enchant (necklace|ring) - /i.test(r)) return { cat: "enchants", roles: ["caster", "healer", "melee", "tank"], note: "WoW Forever Endgame Enchant" };
+      if (/^enchant (weapon|2h weapon) - (major|superior|mighty|spell|healing|agility|strength|crusader|unholy|icy|fiery)/i.test(r)) {
+        return { cat: "enchants", roles: ["melee", "caster", "healer"], note: "Endgame Weapon Enchant" };
+      }
+      if (/^enchant (chest|bracer|gloves|boots|cloak|shield) - (major|superior|greater|healing|spell|mana|threat|dodge|subtlety)/i.test(r)) {
+        return { cat: "enchants", roles: ["melee", "caster", "healer", "tank"], note: "Endgame Enchant" };
+      }
+      if (/\b(wizard oil|mana oil)\b/i.test(r)) return { cat: "food", roles: ["caster", "healer"], note: "Raid Weapon Oil" };
+    }
+    return null;
+  }
+
+  const craftUiState = {
+    cat: "all",
+    role: "all",
+    onlyKnown: true,
+  };
+
+  function buildBisCraftEntries() {
+    // Bygg snabb lookup från gvState.recipeIndex (lowercase prof::recipe -> makers[])
+    const idxMap = new Map();
+    const activeMap = new Map();
+    for (const m of gvState.members) {
+      activeMap.set(m.name, isActiveWithinDays(m.details && m.details.lastLogin, 7));
+    }
+    for (const item of gvState.recipeIndex) {
+      const k = `${item.prof.toLowerCase()}::${item.recipe.toLowerCase()}`;
+      const makers = item.makers.map((mk) => ({
+        ...mk,
+        active7d: Boolean(activeMap.get(mk.name)),
+      }));
+      makers.sort((a, b) => (Number(b.active7d) - Number(a.active7d)) || (b.skill - a.skill) || (b.level - a.level) || a.name.localeCompare(b.name, "sv"));
+      idxMap.set(k, { recipe: item.recipe, prof: item.prof, makers });
+    }
+
+    const entries = [];
+    const seen = new Set();
+
+    for (const [name, prof, cat, roles, note] of BIS_CRAFT_CATALOG) {
+      const k = `${prof.toLowerCase()}::${name.toLowerCase()}`;
+      seen.add(k);
+      const hit = idxMap.get(k);
+      entries.push({
+        recipe: hit ? hit.recipe : name,
+        prof,
+        cat,
+        roles,
+        note,
+        makers: hit ? hit.makers : [],
       });
-      wrap.appendChild(btn);
+    }
+
+    // Lägg även till eventuella extra WoW Forever-endgame-recept som någon i guilden lärt sig
+    for (const [k, hit] of idxMap.entries()) {
+      if (seen.has(k)) continue;
+      const extra = classifyExtraEndgameRecipe(hit.recipe, hit.prof);
+      if (!extra) continue;
+      seen.add(k);
+      entries.push({
+        recipe: hit.recipe,
+        prof: hit.prof,
+        cat: extra.cat,
+        roles: extra.roles,
+        note: extra.note,
+        makers: hit.makers,
+      });
+    }
+
+    return entries;
+  }
+
+  function renderCraftFilterChips(allEntries) {
+    const catWrap = document.getElementById("gvCraftCatChips");
+    if (catWrap) {
+      catWrap.innerHTML = "";
+      for (const c of CRAFT_CATEGORIES) {
+        const count = allEntries.filter((e) => {
+          if (craftUiState.onlyKnown && !e.makers.length) return false;
+          if (c.key !== "all" && e.cat !== c.key) return false;
+          return true;
+        }).length;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "craft-cat-chip" + (craftUiState.cat === c.key ? " active" : "");
+        btn.innerHTML = `${c.label} <span class="muted">(${count})</span>`;
+        btn.addEventListener("click", () => {
+          craftUiState.cat = c.key;
+          renderCrafting();
+        });
+        catWrap.appendChild(btn);
+      }
+    }
+
+    const profWrap = document.getElementById("gvProfChips");
+    if (profWrap) {
+      const allProfs = ["all", ...CRAFT_PROFS];
+      profWrap.innerHTML = "";
+      for (const prof of allProfs) {
+        const count = allEntries.filter((e) => {
+          if (craftUiState.onlyKnown && !e.makers.length) return false;
+          if (craftUiState.cat !== "all" && e.cat !== craftUiState.cat) return false;
+          if (prof !== "all" && e.prof !== prof) return false;
+          return true;
+        }).length;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "prof-chip" + (gvState.craftFilter.prof === prof ? " active" : "");
+        btn.innerHTML = `${prof === "all" ? "Alla yrken" : esc(prof)} <span class="muted">(${count})</span>`;
+        btn.addEventListener("click", () => {
+          gvState.craftFilter.prof = prof;
+          renderCrafting();
+        });
+        profWrap.appendChild(btn);
+      }
     }
   }
 
   function renderCrafting() {
-    renderProfChips();
     const wrap = document.getElementById("gvCraftResults");
     const status = document.getElementById("gvCraftStatus");
+    const kpiWrap = document.getElementById("gvCraftKpis");
     if (!wrap) return;
+
+    const allEntries = buildBisCraftEntries();
+    const knownEntries = allEntries.filter((e) => e.makers.length > 0);
+    const consumablesKnown = knownEntries.filter((e) => ["flasks", "potions", "food", "eng"].includes(e.cat)).length;
+    const enchantsKnown = knownEntries.filter((e) => e.cat === "enchants").length;
+    const gearKnown = knownEntries.filter((e) => e.cat === "gear").length;
+
+    const maxCrafters = new Set();
+    for (const m of gvState.members) {
+      for (const p of (m.details && m.details.professions) || []) {
+        if (CRAFT_PROFS.includes(p.name) && (p.skill || 0) >= 300) maxCrafters.add(m.name);
+      }
+    }
+
+    if (kpiWrap) {
+      kpiWrap.innerHTML = [
+        ["BiS-recept täckta", `${knownEntries.length} / ${allEntries.length}`, "Lv 50+ BiS & Raid-recept i guilden"],
+        ["Raid Consumables", `${consumablesKnown} st`, "Flasks, Elixirs, Potions, Mat & Eng"],
+        ["BiS Enchants", `${enchantsKnown} st`, "Redo inför Onyxia, Barrow Deeps & Hyjal"],
+        ["300-Crafters", `${maxCrafters.size} st`, `${gearKnown} BiS Gear-recept tillgängliga`],
+      ].map(([label, val, sub]) => `
+        <div class="kpi-card">
+          <div class="kpi-label">${label}</div>
+          <div class="kpi-value">${val}</div>
+          <div class="kpi-sub">${esc(sub)}</div>
+        </div>
+      `).join("");
+    }
+
+    renderCraftFilterChips(allEntries);
 
     const q = gvState.craftFilter.search.trim().toLowerCase();
     const profFilter = gvState.craftFilter.prof;
+    const catFilter = craftUiState.cat;
+    const roleFilter = craftUiState.role;
+    const onlyKnown = craftUiState.onlyKnown;
 
-    // Om användaren söker på receptnamn -> visa matchande recept & vilka som kan crafta dem
-    if (q.length >= 2) {
-      const matches = gvState.recipeIndex.filter((r) => {
-        if (profFilter !== "all" && r.prof !== profFilter) return false;
-        return r.recipe.toLowerCase().includes(q) || r.prof.toLowerCase().includes(q);
-      });
-      const shown = matches.slice(0, 80);
-      status.textContent = `Hittade ${matches.length} recept${matches.length > 80 ? " (visar första 80)" : ""}`;
-
-      if (!shown.length) {
-        wrap.innerHTML = `<div class="gv-card" style="grid-column:1/-1;text-align:center;color:var(--muted)">Inga recept matchade "${esc(q)}".</div>`;
-        return;
+    const filtered = allEntries.filter((e) => {
+      if (onlyKnown && !e.makers.length) return false;
+      if (profFilter !== "all" && e.prof !== profFilter) return false;
+      if (catFilter !== "all" && e.cat !== catFilter) return false;
+      if (roleFilter !== "all" && !e.roles.includes(roleFilter)) return false;
+      if (q) {
+        const inName = e.recipe.toLowerCase().includes(q);
+        const inProf = e.prof.toLowerCase().includes(q);
+        const inNote = (e.note || "").toLowerCase().includes(q);
+        const inRole = e.roles.some((r) => r.includes(q) || (CRAFT_ROLE_LABELS[r] || "").toLowerCase().includes(q));
+        const inMaker = e.makers.some((mk) => mk.name.toLowerCase().includes(q));
+        if (!inName && !inProf && !inNote && !inRole && !inMaker) return false;
       }
+      return true;
+    });
 
-      const frag = document.createDocumentFragment();
-      for (const item of shown) {
-        const card = document.createElement("div");
-        card.className = "recipe-card";
-        card.innerHTML = `
-          <div class="recipe-card-head">
-            <span class="recipe-title">${esc(item.recipe)}</span>
-            <span class="recipe-prof">${esc(item.prof)} • ${item.makers.length} st</span>
+    // Sortera: kända före saknade -> flest crafters -> alfabetiskt
+    filtered.sort((a, b) => {
+      const ka = a.makers.length > 0 ? 1 : 0;
+      const kb = b.makers.length > 0 ? 1 : 0;
+      if (kb !== ka) return kb - ka;
+      if (b.makers.length !== a.makers.length) return b.makers.length - a.makers.length;
+      return a.recipe.localeCompare(b.recipe, "sv");
+    });
+
+    if (status) {
+      status.textContent = `Visar ${filtered.length} BiS-recept (Lv 50+)`;
+    }
+
+    if (!filtered.length) {
+      wrap.innerHTML = `<div class="gv-card" style="grid-column:1/-1;text-align:center;color:var(--muted)">Inga Lv 50+ BiS-recept matchade filtret.${onlyKnown ? " Prova att avmarkera <b>Bara guilden kan göra</b> för att se recept som ingen lärt sig än." : ""}</div>`;
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const item of filtered) {
+      const hasMakers = item.makers.length > 0;
+      const card = document.createElement("div");
+      card.className = "recipe-card" + (hasMakers ? "" : " recipe-missing");
+      const roleBadges = item.roles.map((r) => `<span class="craft-role-tag role-${r}">${esc(CRAFT_ROLE_LABELS[r] || r)}</span>`).join("");
+      card.innerHTML = `
+        <div class="recipe-card-head">
+          <div>
+            <div class="recipe-title">${esc(item.recipe)}</div>
+            ${item.note ? `<div class="recipe-note">${esc(item.note)}</div>` : ""}
           </div>
-          <div class="recipe-makers"></div>
-        `;
-        const makersEl = card.querySelector(".recipe-makers");
-        for (const mk of item.makers) {
+          <span class="recipe-prof">${esc(item.prof)}</span>
+        </div>
+        <div class="recipe-meta-row">
+          <div class="recipe-roles">${roleBadges}</div>
+          <span class="recipe-maker-count ${hasMakers ? "has" : ""}">${hasMakers ? `${item.makers.length} i guilden` : "Saknas i guilden än"}</span>
+        </div>
+        <div class="recipe-makers"></div>
+      `;
+
+      const makersEl = card.querySelector(".recipe-makers");
+      if (hasMakers) {
+        const shownMakers = item.makers.slice(0, 12);
+        const extraCount = item.makers.length - shownMakers.length;
+        for (const mk of shownMakers) {
           const b = document.createElement("button");
           b.type = "button";
           b.className = "maker-pill";
           b.style.setProperty("--cls-color", classColor(mk.className));
-          b.textContent = `${mk.name} (${mk.skill})`;
+          b.title = `${mk.name} — ${item.prof} ${mk.skill}/${mk.max}${mk.active7d ? " (Aktiv senaste 7d)" : ""}`;
+          b.innerHTML = `${mk.active7d ? `<span class="maker-active-dot" title="Aktiv senaste 7 dagarna"></span>` : ""}${esc(mk.name)} <span class="muted">(${mk.skill})</span>`;
           b.addEventListener("click", () => openCharModal(mk.name));
           makersEl.appendChild(b);
         }
-        frag.appendChild(card);
+        if (extraCount > 0) {
+          const more = document.createElement("span");
+          more.className = "kill-avatar-more";
+          more.textContent = `+${extraCount} fler`;
+          makersEl.appendChild(more);
+        }
       }
-      wrap.innerHTML = "";
-      wrap.appendChild(frag);
-      return;
-    }
-
-    // Annars: visa guildens crafters för valt yrke (eller topp-crafters totalt)
-    const crafters = [];
-    for (const m of gvState.members) {
-      const profs = (m.details && m.details.professions) || [];
-      for (const p of profs) {
-        if (!CRAFT_PROFS.includes(p.name)) continue;
-        if (profFilter !== "all" && p.name !== profFilter) continue;
-        if ((p.skill || 0) <= 0) continue;
-        crafters.push({ member: m, prof: p });
-      }
-    }
-    crafters.sort((a, b) => (b.prof.skill - a.prof.skill) || ((b.prof.known || []).length - (a.prof.known || []).length));
-    const shown = crafters.slice(0, 90);
-    status.textContent = `${crafters.length} crafters • ${gvState.recipeIndex.length} unika recept indexerade — skriv i sökfältet för att hitta ett recept!`;
-
-    const frag = document.createDocumentFragment();
-    for (const { member: m, prof: p } of shown) {
-      const card = document.createElement("div");
-      card.className = "crafter-card";
-      const known = p.known || [];
-      const preview = known.slice(-6).reverse();
-      card.innerHTML = `
-        <div class="recipe-card-head">
-          <button type="button" class="maker-pill" style="--cls-color:${classColor(m.className)};padding:2px 8px">${esc(m.name)} (Lv ${m.level})</button>
-          <span class="recipe-prof"><strong>${esc(p.name)}</strong> ${p.skill}/${p.max || 300} • ${known.length} recept</span>
-        </div>
-        <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.round((p.skill / (p.max || 300)) * 100))}%"></div></div>
-        ${preview.length ? `<div class="crafter-recipes-preview">${preview.map((r) => `<span class="mini-recipe-tag">${esc(r)}</span>`).join("")}</div>` : ""}
-      `;
-      card.querySelector(".maker-pill").addEventListener("click", () => openCharModal(m.name));
       frag.appendChild(card);
     }
     wrap.innerHTML = "";
@@ -2259,6 +2628,14 @@
       gvState.craftFilter.search = e.target.value;
       renderCrafting();
     });
+    document.getElementById("gvCraftRole")?.addEventListener("change", (e) => {
+      craftUiState.role = e.target.value || "all";
+      renderCrafting();
+    });
+    document.getElementById("gvCraftOnlyKnown")?.addEventListener("change", (e) => {
+      craftUiState.onlyKnown = Boolean(e.target.checked);
+      renderCrafting();
+    });
 
     // Stäng karaktärsmodal & dölj alltid svävande tooltip vid stängning/scroll/navigering
     const cm = document.getElementById("charModal");
@@ -2330,6 +2707,7 @@
       renderHome();
       renderRosterGrid();
       if (gvState.activeTab === "kills") renderKills();
+      if (gvState.activeTab === "crafting") renderCrafting();
       if (gvState.activeTab === "stats") renderStats();
     });
   }
@@ -2349,10 +2727,10 @@
     updatePlannerBadge();
   }
 
-  // Välj startflik baserat på URL-hash (#comp= -> Raid Planner, annars #roster/#kills/#planner/#stats eller default #home)
+  // Välj startflik baserat på URL-hash (#comp= -> Raid Planner, annars #roster/#kills/#crafting/#planner/#stats eller default #home)
   if (location.hash.startsWith("#comp=")) {
     switchTab("planner", false);
-  } else if (["#home", "#roster", "#kills", "#planner", "#stats"].includes(location.hash)) {
+  } else if (["#home", "#roster", "#kills", "#crafting", "#planner", "#stats"].includes(location.hash)) {
     switchTab(location.hash.slice(1), false);
   } else {
     switchTab("home", false);
