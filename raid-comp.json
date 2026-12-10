@@ -1,5 +1,5 @@
 {
-  "updatedAt": 1796916065815,
+  "updatedAt": 1796916073249,
   "format": "20",
   "roleOverrides": {},
   "signedIds": [
@@ -11,7 +11,8 @@
     "Fader",
     "Smile",
     "Unholy",
-    "Sveparn"
+    "Sveparn",
+    "Simple"
   ],
   "pugs": [],
   "board": [
@@ -27,7 +28,7 @@
         "Smile",
         "Sveparn",
         "Epicco",
-        null,
+        "Simple",
         null
       ],
       [
