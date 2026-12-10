@@ -1,5 +1,5 @@
 {
-  "updatedAt": 1796915988863,
+  "updatedAt": 1796915992529,
   "format": "20",
   "roleOverrides": {},
   "signedIds": [
@@ -14,14 +14,14 @@
   "board": [
     [
       [
-        null,
+        "Epicco",
         "Capo",
         "Benny",
         "Apakatt",
         "Certified"
       ],
       [
-        "Epicco",
+        null,
         null,
         null,
         null,
