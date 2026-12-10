@@ -1,20 +1,22 @@
 {
-  "updatedAt": 1796915963338,
+  "updatedAt": 1796915968193,
   "format": "10",
   "roleOverrides": {},
   "signedIds": [
     "Benny",
-    "Apakatt"
+    "Apakatt",
+    "Capo",
+    "Certified"
   ],
   "pugs": [],
   "board": [
     [
       [
         null,
-        null,
+        "Capo",
         "Benny",
         "Apakatt",
-        null
+        "Certified"
       ],
       [
         null,
