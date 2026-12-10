@@ -1,5 +1,5 @@
 {
-  "updatedAt": 1796916100939,
+  "updatedAt": 1796916121803,
   "format": "20",
   "roleOverrides": {},
   "signedIds": [
@@ -15,7 +15,8 @@
     "Simple",
     "Bobawolf",
     "Snabba",
-    "Fel"
+    "Fel",
+    "Herske"
   ],
   "pugs": [],
   "board": [
@@ -39,7 +40,7 @@
         "Certified",
         "Snabba",
         "Fel",
-        null
+        "Herske"
       ],
       [
         null,
