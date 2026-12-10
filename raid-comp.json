@@ -1,5 +1,5 @@
 {
-  "updatedAt": 1796916073249,
+  "updatedAt": 1796916080354,
   "format": "20",
   "roleOverrides": {},
   "signedIds": [
@@ -12,7 +12,8 @@
     "Smile",
     "Unholy",
     "Sveparn",
-    "Simple"
+    "Simple",
+    "Bobawolf"
   ],
   "pugs": [],
   "board": [
@@ -29,7 +30,7 @@
         "Sveparn",
         "Epicco",
         "Simple",
-        null
+        "Bobawolf"
       ],
       [
         "Apakatt",
