@@ -1,5 +1,5 @@
 {
-  "updatedAt": 1796915980921,
+  "updatedAt": 1796915984458,
   "format": "20",
   "roleOverrides": {},
   "signedIds": [
@@ -7,7 +7,8 @@
     "Apakatt",
     "Capo",
     "Certified",
-    "Epicco"
+    "Epicco",
+    "Fader"
   ],
   "pugs": [],
   "board": [
@@ -24,7 +25,7 @@
         null,
         null,
         null,
-        null
+        "Fader"
       ],
       [
         null,
